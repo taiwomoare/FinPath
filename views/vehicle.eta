@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="<%= it.csrf %>">
+  <title>Vehicle Ownership | FinPath</title>
+  <link rel="icon" href="/assets/favicon.svg?v=<%= it.assetVersion %>" type="image/svg+xml">
+<%~ includeFile('./partials/assets', it) %>
+</head>
+<body>
+  <%~ includeFile('./partials/header', it) %>
+  <main class="page vehicle-page">
+    <% if (it.message) { %><p class="notice success" role="status"><%= it.message %></p><% } %>
+    <% if (it.error) { %><p class="notice error" role="alert"><%= it.error %></p><% } %>
+    <section class="panel vehicle-overview">
+      <div class="vehicle-overview-heading">
+        <div><p class="eyebrow"><%~ it.icon('vehicle') %>Vehicle Ownership / <%= it.focusMonthLabel %></p><h1><%= it.vehicleProfile.financed_model || it.vehicle.name %></h1></div>
+        <div class="row-actions"><%~ includeFile('./partials/component-settings', it) %><button class="pill-action primary" type="button" data-bs-toggle="modal" data-bs-target="#vehicleProfileModal"><%~ it.icon('update') %>Update details</button></div>
+      </div>
+      <div class="vehicle-overview-balance"><small><%~ it.icon('loan') %>Current payoff snapshot</small><strong><%= it.currency(it.vehicle.balance_cents) %></strong><span>As of <%= it.dateLabel(it.vehicle.balance_as_of) %> / <%= it.currency(it.vehicle.monthly_payment_cents) %> monthly</span></div>
+      <div class="vehicle-action-dock" aria-label="Vehicle quick actions">
+        <button type="button" data-bs-toggle="modal" data-bs-target="#vehicleWarrantyModal">
+          <span><%~ it.icon('shield') %></span>
+          <strong>Warranty &amp; service</strong>
+          <small><%= it.vehicleProfile.current_mileage ? it.vehicleProfile.current_mileage.toLocaleString() + ' miles logged' : 'Add mileage' %></small>
+        </button>
+        <button type="button" data-bs-toggle="modal" data-bs-target="#vehicleMileageModal">
+          <span><%~ it.icon('update') %></span>
+          <strong>Update mileage</strong>
+          <small><%= it.vehicleProfile.current_mileage ? it.vehicleProfile.current_mileage.toLocaleString() + ' miles' : 'Current odometer' %></small>
+        </button>
+        <button type="button" data-bs-toggle="modal" data-bs-target="#vehicleContractModal">
+          <span><%~ it.icon('statement') %></span>
+          <strong>Contract terms</strong>
+          <small>Plain-English reminders</small>
+        </button>
+      </div>
+    </section>
+    <% if (it.componentSettings.show('stats')) { %>
+    <section class="stat-grid vehicle-stats feature-first">
+      <article class="stat green"><p><%~ it.icon('payment') %>Monthly payment</p><strong><%= it.currency(it.vehicle.monthly_payment_cents) %></strong><small>scheduled payment</small></article>
+      <article class="stat cyan"><p><%~ it.icon('apr') %>Interest rate</p><strong><%= it.vehicle.apr.toFixed(1) %>%</strong><small>APR</small></article>
+      <article class="stat amber"><p><%~ it.icon('target') %>Ownership target</p><strong><%= it.dateLabel(it.vehicle.maturity_date) %></strong><small>maturity date</small></article>
+    </section>
+    <% } %>
+    <% if (it.componentSettings.show('balancePath') && it.charts.vehicle.projected.length > 1) { %>
+    <% const path = it.charts.vehicle; %>
+    <section class="panel chart-panel vehicle-path-panel" aria-labelledby="vehiclePathTitle">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow"><%~ it.icon('timeline') %>Loan balance path</p>
+          <h2 id="vehiclePathTitle">Road to ownership</h2>
+          <p class="panel-description">Projected from the <%= it.dateLabel(it.vehicle.balance_as_of) %> balance at <%= it.vehicle.apr.toFixed(2) %>% APR and <%= it.currency(it.vehicle.monthly_payment_cents) %> a month.</p>
+        </div>
+        <dl class="chart-facts">
+          <div><dt>Paid off</dt><dd><%= path.payoffMonth ? it.monthLabel(path.payoffMonth) : 'Payment too low' %></dd></div>
+          <div><dt>Interest left</dt><dd><%= it.currency(path.interestLeftCents) %></dd></div>
+        </dl>
+      </div>
+      <div class="chart-frame chart-trail" data-chart="vehicle" role="img" aria-label="Area chart of the vehicle loan balance falling to zero"></div>
+    </section>
+    <% } %>
+    <% if (it.componentSettings.show('ownership')) { %>
+    <section class="vehicle-ownership-grid">
+      <button class="panel ownership-card ownership-action" type="button" data-bs-toggle="modal" data-bs-target="#vehicleProfileModal">
+        <p class="eyebrow"><%~ it.icon('shield') %>Basic warranty</p>
+        <strong><%= it.vehicleProfile.warranty_miles ? it.vehicleProfile.warranty_miles.toLocaleString() + ' miles' : 'Mileage not set' %></strong>
+        <small><%= it.vehicleProfile.warranty_end_date ? 'Ends ' + it.dateLabel(it.vehicleProfile.warranty_end_date) : 'Add the contract end date' %></small>
+        <p><%= it.vehicleInsights.warrantyMilesLeft === null ? 'Add current mileage so FinPath can warn before coverage gets tight.' : Math.max(it.vehicleInsights.warrantyMilesLeft, 0).toLocaleString() + ' miles left based on the latest capture.' %></p>
+      </button>
+      <button class="panel ownership-card ownership-action" type="button" data-bs-toggle="modal" data-bs-target="#vehicleProfileModal">
+        <p class="eyebrow"><%~ it.icon('calendar') %>Next service</p>
+        <strong><%= it.vehicleProfile.next_service_date ? it.dateLabel(it.vehicleProfile.next_service_date) : 'Not scheduled' %></strong>
+        <small><%= it.vehicleProfile.next_service_mileage ? 'Target ' + it.vehicleProfile.next_service_mileage.toLocaleString() + ' miles' : 'Add service mileage' %></small>
+        <p><%= it.vehicleProfile.next_service_cost_cents ? it.currency(it.vehicleProfile.next_service_cost_cents) + ' estimated out-of-pocket if not covered.' : 'Add the expected cost if warranty or maintenance coverage will not pay.' %></p>
+      </button>
+      <button class="panel ownership-card ownership-action" type="button" data-bs-toggle="modal" data-bs-target="#vehicleProfileModal">
+        <p class="eyebrow"><%~ it.icon('statement') %>Contract watch</p>
+        <strong><%= it.currency(it.vehicleProfile.service_contract_cents + it.vehicleProfile.gap_insurance_cents + it.vehicleProfile.glasscoat_cents + it.vehicleProfile.key_replacement_cents) %> add-ons</strong>
+        <small><%= it.vehicleProfile.vin ? 'VIN ' + it.vehicleProfile.vin : 'Service contract, GAP, paint protection, and key replacement' %></small>
+        <p><%= it.vehicleProfile.contract_plain_english || 'Add prepayment, late-fee grace period, insurance, GAP, service-plan cancellation, and warranty exclusion notes.' %></p>
+      </button>
+    </section>
+    <% } %>
+    <% if (it.componentSettings.show('addons')) { %>
+    <section class="panel addon-review-panel">
+      <div class="panel-head">
+        <div><p class="eyebrow"><%~ it.icon('target') %>Add-on Reduction Review</p><h2>What to ask about removing</h2><p class="panel-description">Optional products may be cancellable depending on the separate contract, provider rules, mileage, claims, and state law.</p></div>
+        <button class="mini-button" type="button" data-bs-toggle="modal" data-bs-target="#vehicleContractModal"><%~ it.icon('statement') %>Open terms</button>
+      </div>
+      <div class="addon-review-grid">
+        <button class="contract-note contract-action" type="button" data-bs-toggle="modal" data-bs-target="#vehicleProfileModal"><strong>Service contract</strong><span><%= it.currency(it.vehicleProfile.service_contract_cents) %> / <%= it.vehicleProfile.service_contract_provider || 'Provider needed' %> / <%= it.vehicleProfile.service_contract_plan || 'plan needed' %> / <%= it.currency(it.vehicleProfile.service_contract_deductible_cents) %> deductible</span></button>
+        <button class="contract-note contract-action" type="button" data-bs-toggle="modal" data-bs-target="#vehicleProfileModal"><strong>GAP insurance</strong><span><%= it.currency(it.vehicleProfile.gap_insurance_cents) %> / <%= it.vehicleProfile.gap_provider || 'provider still needed' %> / compare payoff to actual cash value before keeping it.</span></button>
+        <button class="contract-note contract-action" type="button" data-bs-toggle="modal" data-bs-target="#vehicleProfileModal"><strong>Paint protection</strong><span><%= it.currency(it.vehicleProfile.glasscoat_cents) %> / <%= it.vehicleProfile.glasscoat_provider || 'provider needed' %> / warranty <%= it.vehicleProfile.glasscoat_warranty_number || 'needed' %></span></button>
+        <button class="contract-note contract-action" type="button" data-bs-toggle="modal" data-bs-target="#vehicleProfileModal"><strong>Key replacement</strong><span><%= it.currency(it.vehicleProfile.key_replacement_cents) %> / <%= it.vehicleProfile.key_provider || 'provider needed' %> / <%= it.vehicleProfile.key_plan || 'plan needed' %></span></button>
+      </div>
+    </section>
+    <% } %>
+    <% if (it.componentSettings.show('controls')) { %>
+    <section class="two-columns vehicle-controls">
+      <article class="panel">
+        <div class="panel-head"><div><p class="eyebrow"><%~ it.icon('balance') %>Payoff Balance</p><h2>Update statement total</h2></div></div>
+        <form class="form-grid" action="/vehicle/balance" method="post" data-confirm-message="Update your current vehicle payoff snapshot?"><input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+          <input type="hidden" name="_csrf" value="<%= it.csrf %>">
+          <input type="hidden" name="confirmed" value="">
+          <label class="field">Current payoff amount<input name="balance" type="number" value="<%= (it.vehicle.balance_cents / 100).toFixed(2) %>" min="0" max="100000000" step="0.01" required></label>
+          <label class="field">Statement date<input name="balanceDate" type="date" value="<%= it.vehicle.balance_as_of %>" required></label>
+          <button class="button" type="submit"><%~ it.icon('save') %>Save payoff snapshot</button>
+        </form>
+      </article>
+      <article class="panel">
+        <div class="panel-head"><div><p class="eyebrow"><%~ it.icon('payment') %>Payment Log</p><h2>Schedule or complete</h2></div></div>
+        <form class="form-grid" action="/vehicle/payments" method="post" data-confirm-message="Save this vehicle loan payment entry?"><input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+          <input type="hidden" name="_csrf" value="<%= it.csrf %>">
+          <input type="hidden" name="confirmed" value="">
+          <div class="field-pair"><label class="field">Payment amount<input name="amount" type="number" value="<%= (it.vehicle.monthly_payment_cents / 100).toFixed(2) %>" min="0.01" max="100000000" step="0.01" required></label><label class="field">Payment date<input name="paymentDate" type="date" value="<%= it.today %>" required></label></div>
+          <div class="field-pair"><label class="field">Status<select name="status"><option value="scheduled">Scheduled</option><option value="completed">Completed</option></select></label><label class="field">Principal applied<input name="principal" type="number" value="0.00" min="0" max="100000000" step="0.01" aria-describedby="principal-note"></label></div>
+          <small id="principal-note" class="field-help">For completed payments only; reduces the payoff balance.</small>
+          <label class="field">Note<input name="note" type="text" maxlength="100" placeholder="Regular monthly payment"></label>
+          <button class="button secondary" type="submit"><%~ it.icon('save') %>Save payment</button>
+        </form>
+      </article>
+    </section>
+    <% } %>
+    <% if (it.componentSettings.show('timeline')) { %>
+    <article class="panel table-panel">
+      <div class="panel-head"><div><p class="eyebrow"><%~ it.icon('timeline') %>Activity</p><h2>Vehicle payment timeline</h2></div></div>
+      <% if (it.vehicleBalanceTrend && it.vehicleBalanceTrend.rows.length) { %>
+        <div class="capture-trend-card vehicle-trend-card">
+          <div class="trend-summary">
+            <span><small>Current payoff</small><strong><%= it.currency(it.vehicleBalanceTrend.latest.amountCents) %></strong></span>
+            <span><small>Prior payoff</small><strong><%= it.vehicleBalanceTrend.previous ? it.currency(it.vehicleBalanceTrend.previous.amountCents) : 'No prior month' %></strong></span>
+            <span><small>Monthly reduction</small><strong class="<%= it.vehicleBalanceTrend.latest.changeCents > 0 ? 'text-success' : it.vehicleBalanceTrend.latest.changeCents < 0 ? 'text-danger' : '' %>"><%= it.vehicleBalanceTrend.latest.changeCents > 0 ? '-' : it.vehicleBalanceTrend.latest.changeCents < 0 ? '+' : '' %><%= it.currency(Math.abs(it.vehicleBalanceTrend.latest.changeCents)) %></strong></span>
+          </div>
+          <div class="month-change-list">
+            <% it.vehicleBalanceTrend.rows.slice(-5).reverse().forEach((row) => { %>
+              <span><small><%= it.monthLabel(row.monthKey) %></small><strong><%= it.currency(row.amountCents) %></strong><em class="<%= row.changeCents > 0 ? 'text-success' : row.changeCents < 0 ? 'text-danger' : '' %>"><%= row.previousAmountCents === null ? 'first snapshot' : `${row.changeCents > 0 ? '-' : row.changeCents < 0 ? '+' : ''}${it.currency(Math.abs(row.changeCents))}` %></em></span>
+            <% }) %>
+          </div>
+        </div>
+      <% } %>
+      <div class="timeline">
+        <% it.payments.forEach((payment) => { %>
+          <div class="timeline-row">
+            <span class="status <%= payment.status %>"></span>
+            <div><strong><%= payment.note || (payment.status === 'completed' ? 'Payment completed' : 'Payment scheduled') %></strong><small><%= it.dateLabel(payment.payment_date) %> / <%= payment.status %></small></div>
+            <strong><%= it.currency(payment.amount_cents) %></strong>
+            <button class="mini-button" type="button" data-bs-toggle="modal" data-bs-target="#payment<%= payment.id %>"><%~ it.icon('edit') %>Edit</button>
+          </div>
+        <% }) %>
+      </div>
+    </article>
+    <% } %>
+    <% if (it.componentSettings.show('alerts') && it.smartAlerts && it.smartAlerts.length) { %>
+      <details class="panel smart-briefing collapsible-panel">
+        <summary>
+          <div><p class="eyebrow"><%~ it.icon('alert-info') %>Vehicle alerts</p><h2>Suggestions for <%= it.focusMonthLabel %></h2><p class="panel-description"><%= it.smartAlerts.length %> queued ownership <%= it.smartAlerts.length === 1 ? 'signal' : 'signals' %>.</p></div>
+          <span class="collapse-indicator"><%~ it.icon('add') %></span>
+        </summary>
+        <div class="collapsible-body">
+          <span class="alert-count passive"><%~ it.icon('queue') %><%= it.smartAlerts.length %> Queued</span>
+          <div class="smart-alert-carousel" tabindex="0" aria-label="Vehicle alerts carousel">
+            <% it.smartAlerts.forEach((alert) => { %>
+              <article class="smart-alert <%= alert.severity %>" data-smart-alert data-alert-id="<%= alert.id %>" data-alert-title="<%= alert.title %>" data-alert-body="<%= alert.body %>" data-alert-href="<%= alert.actionHref %><%= alert.actionTarget || '' %>" data-alert-label="<%= alert.actionLabel %>" data-alert-target="<%= alert.actionTarget || '' %>" data-alert-type="<%= alert.actionType || '' %>">
+                <span class="alert-icon" aria-hidden="true"><%~ it.icon(alert.severity === 'critical' ? 'alert-critical' : alert.severity === 'warning' ? 'alert-warning' : 'alert-info') %></span>
+                <div><strong><%= alert.title %></strong><small><%= alert.body %></small></div>
+                <a class="mini-button" href="<%= alert.actionHref %><%= alert.actionTarget || '' %>" data-alert-action data-alert-target="<%= alert.actionTarget || '' %>" data-alert-type="<%= alert.actionType || '' %>" data-alert-title="<%= alert.title %>"><%~ it.icon(alert.actionType === 'payment' ? 'payment' : alert.actionType === 'profile' ? 'settings' : 'vehicle') %><%= alert.actionLabel %></a>
+              </article>
+            <% }) %>
+          </div>
+        </div>
+      </details>
+    <% } %>
+    <% if (it.componentSettings.show('news')) { %><%~ includeFile('./partials/daily-news', it) %><% } %>
+  </main>
+  <div class="modal fade" id="vehicleMileageModal" tabindex="-1" aria-labelledby="vehicleMileageTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content glass">
+      <div class="modal-header"><div><p class="eyebrow"><%~ it.icon('update') %>Current mileage</p><h2 id="vehicleMileageTitle">Update vehicle odometer</h2></div><button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button></div>
+      <form class="modal-body form-grid" action="/vehicle/mileage" method="post" data-confirm-message="Update the vehicle mileage snapshot?">
+        <input type="hidden" name="_csrf" value="<%= it.csrf %>">
+        <input type="hidden" name="confirmed" value="">
+        <input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+        <p class="panel-description">This quick update refreshes warranty mileage, service mileage, and ownership reminders without editing the full contract setup.</p>
+        <div class="field-pair"><label class="field">Current mileage<input name="currentMileage" type="number" min="0" max="999999" step="1" value="<%= it.vehicleProfile.current_mileage %>" required></label><label class="field">Mileage as of<input name="mileageAsOf" type="date" value="<%= it.vehicleProfile.mileage_as_of || it.today %>"></label></div>
+        <div class="modal-actions"><button class="button ghost" type="button" data-bs-dismiss="modal"><%~ it.icon('close') %>Cancel</button><button class="button" type="submit"><%~ it.icon('save') %>Save mileage</button></div>
+      </form>
+    </div></div>
+  </div>
+  <div class="modal fade" id="vehicleProfileModal" tabindex="-1" aria-labelledby="vehicleProfileTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content glass">
+      <div class="modal-header"><div><p class="eyebrow"><%~ it.icon('vehicle') %>Ownership setup</p><h2 id="vehicleProfileTitle">Vehicle, loan, and coverage details</h2></div><button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button></div>
+      <form class="modal-body form-grid" action="/vehicle/profile" method="post" data-confirm-message="Save these vehicle ownership details?"><input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+        <input type="hidden" name="_csrf" value="<%= it.csrf %>">
+        <input type="hidden" name="confirmed" value="">
+        <p class="panel-description">Use your purchase documents, finance contract, warranty booklet, maintenance plan, and odometer reading to add the details that make reminders specific to your vehicle.</p>
+        <div class="form-section">
+          <h3>Loan facts</h3>
+          <label class="field">Vehicle financed<input name="financedModel" type="text" maxlength="80" value="<%= it.vehicleProfile.financed_model || it.vehicle.name %>" required></label>
+          <label class="field">VIN<input name="vin" type="text" maxlength="24" value="<%= it.vehicleProfile.vin %>" placeholder="Vehicle identification number"></label>
+          <div class="field-pair"><label class="field">Amount borrowed<input name="amountBorrowed" type="number" min="0" max="100000000" step="0.01" value="<%= (it.vehicleProfile.amount_borrowed_cents / 100).toFixed(2) %>" required></label><label class="field">APR<input name="apr" type="number" min="0" max="99.99" step="0.01" value="<%= it.vehicle.apr.toFixed(2) %>" required></label></div>
+          <div class="field-pair"><label class="field">Loan term months<input name="loanTermMonths" type="number" min="0" max="120" step="1" value="<%= it.vehicleProfile.loan_term_months %>" required></label><label class="field">Monthly payment<input name="monthlyPayment" type="number" min="0" max="100000000" step="0.01" value="<%= (it.vehicle.monthly_payment_cents / 100).toFixed(2) %>" required></label></div>
+          <div class="field-pair"><label class="field">Scheduled payoff<input name="maturityDate" type="date" value="<%= it.vehicle.maturity_date %>" required></label><label class="field">Scheduled interest<input name="scheduledInterest" type="number" min="0" max="100000000" step="0.01" value="<%= (it.vehicleProfile.scheduled_interest_cents / 100).toFixed(2) %>" required></label></div>
+        </div>
+        <div class="form-section">
+          <h3>Add-ons included in loan</h3>
+          <div class="field-pair"><label class="field">Service contract<input name="serviceContract" type="number" min="0" max="100000000" step="0.01" value="<%= (it.vehicleProfile.service_contract_cents / 100).toFixed(2) %>" required></label><label class="field">GAP insurance<input name="gapInsurance" type="number" min="0" max="100000000" step="0.01" value="<%= (it.vehicleProfile.gap_insurance_cents / 100).toFixed(2) %>" required></label></div>
+          <div class="field-pair"><label class="field">Paint protection<input name="glasscoat" type="number" min="0" max="100000000" step="0.01" value="<%= (it.vehicleProfile.glasscoat_cents / 100).toFixed(2) %>" required></label><label class="field">Key replacement<input name="keyReplacement" type="number" min="0" max="100000000" step="0.01" value="<%= (it.vehicleProfile.key_replacement_cents / 100).toFixed(2) %>" required></label></div>
+          <div class="contract-note"><strong>Total add-ons</strong><span><%= it.currency(it.vehicleProfile.service_contract_cents + it.vehicleProfile.gap_insurance_cents + it.vehicleProfile.glasscoat_cents + it.vehicleProfile.key_replacement_cents) %></span></div>
+        </div>
+        <div class="form-section">
+          <h3>Provider and contract details</h3>
+          <div class="field-pair"><label class="field">Service provider<input name="serviceContractProvider" type="text" maxlength="90" value="<%= it.vehicleProfile.service_contract_provider %>"></label><label class="field">Service obligor<input name="serviceContractObligor" type="text" maxlength="90" value="<%= it.vehicleProfile.service_contract_obligor %>"></label></div>
+          <div class="field-pair"><label class="field">Service plan<input name="serviceContractPlan" type="text" maxlength="60" value="<%= it.vehicleProfile.service_contract_plan %>"></label><label class="field">Service deductible<input name="serviceContractDeductible" type="number" min="0" max="100000000" step="0.01" value="<%= (it.vehicleProfile.service_contract_deductible_cents / 100).toFixed(2) %>" required></label></div>
+          <label class="field">Service contract date<input name="serviceContractContractDate" type="date" value="<%= it.vehicleProfile.service_contract_contract_date %>"></label>
+          <label class="field">GAP provider<input name="gapProvider" type="text" maxlength="90" value="<%= it.vehicleProfile.gap_provider %>"></label>
+          <div class="field-pair"><label class="field">Key provider<input name="keyProvider" type="text" maxlength="90" value="<%= it.vehicleProfile.key_provider %>"></label><label class="field">Key contract date<input name="keyContractDate" type="date" value="<%= it.vehicleProfile.key_contract_date %>"></label></div>
+          <div class="field-pair"><label class="field">Key plan<input name="keyPlan" type="text" maxlength="60" value="<%= it.vehicleProfile.key_plan %>"></label><label class="field">Key vehicle type<input name="keyVehicleType" type="text" maxlength="50" value="<%= it.vehicleProfile.key_vehicle_type %>"></label></div>
+          <div class="field-pair"><label class="field">Roadside assistance<input name="keyRoadsidePhone" type="text" maxlength="24" value="<%= it.vehicleProfile.key_roadside_phone %>"></label><label class="field">Admin/customer service<input name="keyAdminPhone" type="text" maxlength="24" value="<%= it.vehicleProfile.key_admin_phone %>"></label></div>
+          <div class="field-pair"><label class="field">Paint protection provider<input name="glasscoatProvider" type="text" maxlength="90" value="<%= it.vehicleProfile.glasscoat_provider %>"></label><label class="field">Protection applied date<input name="glasscoatAppliedDate" type="date" value="<%= it.vehicleProfile.glasscoat_applied_date %>"></label></div>
+          <div class="field-pair"><label class="field">Protection application mileage<input name="glasscoatApplicationMileage" type="number" min="0" max="999999" step="1" value="<%= it.vehicleProfile.glasscoat_application_mileage %>" required></label><label class="field">Protection warranty number<input name="glasscoatWarrantyNumber" type="text" maxlength="50" value="<%= it.vehicleProfile.glasscoat_warranty_number %>"></label></div>
+        </div>
+        <div class="form-section">
+          <h3>Coverage and mileage</h3>
+        <div class="field-pair"><label class="field">Current mileage<input name="currentMileage" type="number" min="0" max="999999" step="1" value="<%= it.vehicleProfile.current_mileage %>" required></label><label class="field">Mileage as of<input name="mileageAsOf" type="date" value="<%= it.vehicleProfile.mileage_as_of || it.today %>"></label></div>
+          <div class="field-pair"><label class="field">Basic warranty years<input name="basicWarrantyYears" type="number" min="0" max="20" step="1" value="<%= it.vehicleProfile.basic_warranty_years %>" required></label><label class="field">Basic warranty miles<input name="warrantyMiles" type="number" min="0" max="999999" step="1" value="<%= it.vehicleProfile.warranty_miles %>" required></label></div>
+          <label class="field">Basic warranty ends<input name="warrantyEndDate" type="date" value="<%= it.vehicleProfile.warranty_end_date %>"></label>
+          <div class="field-pair"><label class="field">Powertrain years<input name="powertrainWarrantyYears" type="number" min="0" max="20" step="1" value="<%= it.vehicleProfile.powertrain_warranty_years %>" required></label><label class="field">Powertrain miles<input name="powertrainMiles" type="number" min="0" max="999999" step="1" value="<%= it.vehicleProfile.powertrain_miles %>" required></label></div>
+          <label class="field">Powertrain ends<input name="powertrainEndDate" type="date" value="<%= it.vehicleProfile.powertrain_end_date %>"></label>
+          <div class="field-pair"><label class="field">Service contract years<input name="serviceContractYears" type="number" min="0" max="20" step="1" value="<%= it.vehicleProfile.service_contract_years %>" required></label><label class="field">Service contract miles<input name="serviceContractMiles" type="number" min="0" max="999999" step="1" value="<%= it.vehicleProfile.service_contract_miles %>" required></label></div>
+        </div>
+        <div class="form-section">
+          <h3>Service reminder</h3>
+        <div class="field-pair"><label class="field">Next service date<input name="nextServiceDate" type="date" value="<%= it.vehicleProfile.next_service_date %>"></label><label class="field">Next service mileage<input name="nextServiceMileage" type="number" min="0" max="999999" step="1" value="<%= it.vehicleProfile.next_service_mileage %>" required></label></div>
+        <label class="field">Estimated service cost not covered<input name="nextServiceCost" type="number" min="0" max="100000000" step="0.01" value="<%= (it.vehicleProfile.next_service_cost_cents / 100).toFixed(2) %>" required></label>
+        </div>
+        <label class="field">Coverage notes<textarea name="coveredUntilNote" rows="3" maxlength="260" placeholder="Example: oil changes covered until 36,000 miles, tire rotations excluded."><%= it.vehicleProfile.covered_until_note %></textarea></label>
+        <label class="field">Service contract plain English<textarea name="serviceContractPlainEnglish" rows="4" maxlength="700" placeholder="Cancellation terms, refund formula, deductible, provider, and overlap with factory coverage."><%= it.vehicleProfile.service_contract_plain_english %></textarea></label>
+        <label class="field">GAP plain English<textarea name="gapPlainEnglish" rows="3" maxlength="500" placeholder="Provider, refund rules, payoff/ACV comparison, deductible rules, and cancellation notes."><%= it.vehicleProfile.gap_plain_english %></textarea></label>
+        <label class="field">Key replacement plain English<textarea name="keyPlainEnglish" rows="3" maxlength="600" placeholder="Coverage term, claim process, phone numbers, cancellation rules, and exclusions."><%= it.vehicleProfile.key_plain_english %></textarea></label>
+        <label class="field">Paint protection plain English<textarea name="glasscoatPlainEnglish" rows="4" maxlength="700" placeholder="What is covered, what is excluded, whether it was applied, and written cancellation policy."><%= it.vehicleProfile.glasscoat_plain_english %></textarea></label>
+        <label class="field">Contract terms in plain English<textarea name="contractPlainEnglish" rows="5" maxlength="520" placeholder="Example: no prepayment penalty; late fee after 10 days; keep full coverage insurance; GAP cancellation may refund unused premium."><%= it.vehicleProfile.contract_plain_english %></textarea></label>
+        <div class="modal-actions"><button class="button ghost" type="button" data-bs-dismiss="modal"><%~ it.icon('close') %>Cancel</button><button class="button" type="submit"><%~ it.icon('save') %>Save ownership details</button></div>
+      </form>
+    </div></div>
+  </div>
+  <div class="modal fade" id="vehicleWarrantyModal" tabindex="-1" aria-labelledby="vehicleWarrantyTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content glass">
+      <div class="modal-header"><div><p class="eyebrow"><%~ it.icon('shield') %>Warranty and mileage</p><h2 id="vehicleWarrantyTitle">Coverage watchlist</h2></div><button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button></div>
+      <div class="modal-body form-grid">
+        <div class="contract-note"><strong>Basic coverage</strong><span><%= it.vehicleProfile.basic_warranty_years %> years / <%= it.vehicleProfile.warranty_miles ? it.vehicleProfile.warranty_miles.toLocaleString() + ' miles' : 'Add mileage limit' %> / <%= it.vehicleProfile.warranty_end_date ? it.dateLabel(it.vehicleProfile.warranty_end_date) : 'add end date' %></span></div>
+        <div class="contract-note"><strong>Powertrain coverage</strong><span><%= it.vehicleProfile.powertrain_warranty_years %> years / <%= it.vehicleProfile.powertrain_miles ? it.vehicleProfile.powertrain_miles.toLocaleString() + ' miles' : 'Add mileage limit' %> / <%= it.vehicleProfile.powertrain_end_date ? it.dateLabel(it.vehicleProfile.powertrain_end_date) : 'add end date' %></span></div>
+        <div class="contract-note"><strong>Service contract</strong><span><%= it.vehicleProfile.service_contract_years %> years / <%= it.vehicleProfile.service_contract_miles ? it.vehicleProfile.service_contract_miles.toLocaleString() + ' miles' : 'Add mileage limit' %></span></div>
+        <p class="panel-description"><%= it.vehicleProfile.covered_until_note || 'Add what is covered, what is excluded, deductible rules, and whether service must be done at a specific dealer.' %></p>
+        <div class="modal-actions"><button class="button" type="button" data-bs-toggle="modal" data-bs-target="#vehicleProfileModal"><%~ it.icon('update') %>Update details</button></div>
+      </div>
+    </div></div>
+  </div>
+  <div class="modal fade" id="vehicleServiceModal" tabindex="-1" aria-labelledby="vehicleServiceTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content glass">
+      <div class="modal-header"><div><p class="eyebrow"><%~ it.icon('calendar') %>Service reminder</p>      <h2 id="vehicleServiceTitle">Next vehicle service</h2></div><button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button></div>
+      <div class="modal-body form-grid">
+        <div class="contract-note"><strong>Due date</strong><span><%= it.vehicleProfile.next_service_date ? it.dateLabel(it.vehicleProfile.next_service_date) : 'Not set' %></span></div>
+        <div class="contract-note"><strong>Due mileage</strong><span><%= it.vehicleProfile.next_service_mileage ? it.vehicleProfile.next_service_mileage.toLocaleString() + ' miles' : 'Not set' %></span></div>
+        <div class="contract-note"><strong>Expected uncovered cost</strong><span><%= it.currency(it.vehicleProfile.next_service_cost_cents) %></span></div>
+        <p class="panel-description">Before booking, ask the service advisor which items are warranty-covered, which are maintenance-plan-covered, and which are your out-of-pocket responsibility.</p>
+        <div class="modal-actions"><button class="button" type="button" data-bs-toggle="modal" data-bs-target="#vehicleProfileModal"><%~ it.icon('update') %>Update service info</button></div>
+      </div>
+    </div></div>
+  </div>
+  <div class="modal fade" id="vehicleContractModal" tabindex="-1" aria-labelledby="vehicleContractTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content glass">
+      <div class="modal-header"><div><p class="eyebrow"><%~ it.icon('statement') %>Contract terms</p><h2 id="vehicleContractTitle">Plain-English checklist</h2></div><button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button></div>
+      <div class="modal-body form-grid">
+        <p class="panel-description"><%= it.vehicleProfile.contract_plain_english || 'Add your exact terms from the finance contract, warranty booklet, GAP paperwork, service contract, and insurance requirements.' %></p>
+        <div class="contract-note"><strong>Amount borrowed</strong><span><%= it.currency(it.vehicleProfile.amount_borrowed_cents) %> at <%= it.vehicle.apr.toFixed(2) %>% APR</span></div>
+        <div class="contract-note"><strong>Scheduled cost</strong><span><%= it.vehicleProfile.loan_term_months %> months / <%= it.currency(it.vehicleProfile.scheduled_interest_cents) %> interest</span></div>
+        <div class="contract-note"><strong>Add-ons in loan</strong><span><%= it.currency(it.vehicleProfile.service_contract_cents + it.vehicleProfile.gap_insurance_cents + it.vehicleProfile.glasscoat_cents + it.vehicleProfile.key_replacement_cents) %></span></div>
+        <div class="contract-note"><strong>Service contract</strong><span><%= it.vehicleProfile.service_contract_provider || 'Provider needed' %> / <%= it.vehicleProfile.service_contract_obligor || 'obligor needed' %> / <%= it.vehicleProfile.service_contract_plan || 'plan needed' %> / <%= it.currency(it.vehicleProfile.service_contract_deductible_cents) %> deductible</span></div>
+        <p class="panel-description"><%= it.vehicleProfile.service_contract_plain_english || 'Add the service contract plain-English summary.' %></p>
+        <div class="contract-note"><strong>GAP</strong><span><%= it.vehicleProfile.gap_provider || 'Provider still needed' %> / <%= it.currency(it.vehicleProfile.gap_insurance_cents) %></span></div>
+        <p class="panel-description"><%= it.vehicleProfile.gap_plain_english || 'Add the GAP plain-English summary once the provider is confirmed.' %></p>
+        <div class="contract-note"><strong>Key replacement</strong><span><%= it.vehicleProfile.key_provider || 'Provider needed' %> / <%= it.vehicleProfile.key_plan || 'plan needed' %> / Roadside <%= it.vehicleProfile.key_roadside_phone || 'phone needed' %></span></div>
+        <p class="panel-description"><%= it.vehicleProfile.key_plain_english || 'Add the key replacement plain-English summary.' %></p>
+        <div class="contract-note"><strong>Paint protection</strong><span><%= it.vehicleProfile.glasscoat_provider || 'Provider needed' %> / warranty <%= it.vehicleProfile.glasscoat_warranty_number || 'needed' %> / <%= it.vehicleProfile.glasscoat_application_mileage ? it.vehicleProfile.glasscoat_application_mileage.toLocaleString() + ' miles' : 'mileage needed' %></span></div>
+        <p class="panel-description"><%= it.vehicleProfile.glasscoat_plain_english || 'Add the paint protection plain-English summary.' %></p>
+        <div class="contract-checklist">
+          <span><%~ it.icon('check') %>Prepayment penalty or payoff fee</span>
+          <span><%~ it.icon('check') %>Late-fee grace period and returned-payment fee</span>
+          <span><%~ it.icon('check') %>Required insurance coverage and deductible limits</span>
+          <span><%~ it.icon('check') %>GAP, service contract, tire/wheel, or maintenance cancellation/refund rules</span>
+          <span><%~ it.icon('check') %>Warranty exclusions, deductible, and dealer service requirements</span>
+        </div>
+        <div class="modal-actions"><button class="button" type="button" data-bs-toggle="modal" data-bs-target="#vehicleProfileModal"><%~ it.icon('update') %>Edit contract notes</button></div>
+      </div>
+    </div></div>
+  </div>
+  <% it.payments.forEach((payment) => { %>
+    <div class="modal fade" id="payment<%= payment.id %>" tabindex="-1" aria-labelledby="paymentTitle<%= payment.id %>" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered"><div class="modal-content glass">
+        <div class="modal-header"><h2 id="paymentTitle<%= payment.id %>" class="icon-heading"><%~ it.icon('payment') %>Edit vehicle payment</h2><button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button></div>
+        <form class="modal-body form-grid" action="/vehicle/payments/<%= payment.id %>/update" method="post" data-confirm-message="Update this vehicle payment record and any applied principal?"><input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+          <input type="hidden" name="_csrf" value="<%= it.csrf %>"><input type="hidden" name="confirmed" value="">
+          <div class="field-pair"><label class="field">Amount<input name="amount" type="number" min="0.01" max="100000000" step="0.01" value="<%= (payment.amount_cents / 100).toFixed(2) %>" required></label><label class="field">Date<input name="paymentDate" type="date" value="<%= payment.payment_date %>" required></label></div>
+          <div class="field-pair"><label class="field">Status<select name="status"><option value="<%= payment.status %>"><%= payment.status %></option><option value="scheduled">Scheduled</option><option value="completed">Completed</option></select></label><label class="field">Principal applied<input name="principal" type="number" min="0" max="100000000" step="0.01" value="<%= (payment.principal_cents / 100).toFixed(2) %>" required></label></div>
+          <label class="field">Note<input name="note" type="text" maxlength="100" value="<%= payment.note %>"></label>
+          <div class="modal-actions"><button class="button ghost" type="button" data-bs-dismiss="modal"><%~ it.icon('close') %>Cancel</button><button class="button" type="submit"><%~ it.icon('save') %>Update payment</button></div>
+        </form>
+        <form class="modal-delete" action="/vehicle/payments/<%= payment.id %>/delete" method="post" data-confirm-message="Delete this vehicle payment record? Completed principal will be reversed."><input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+          <input type="hidden" name="_csrf" value="<%= it.csrf %>"><input type="hidden" name="confirmed" value=""><button class="mini-button danger" type="submit"><%~ it.icon('delete') %>Delete payment record</button>
+        </form>
+      </div></div>
+    </div>
+  <% }) %>
+  <% if (it.vehicleSetupMissing) { %>
+    <div class="modal fade" id="vehicleSetupModal" tabindex="-1" aria-labelledby="vehicleSetupTitle" aria-hidden="true" data-auto-open-modal>
+      <div class="modal-dialog modal-dialog-centered"><div class="modal-content glass">
+        <div class="modal-header"><div><p class="eyebrow"><%~ it.icon('calendar') %>First-time setup</p><h2 id="vehicleSetupTitle">When is the car payment due?</h2></div><button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button></div>
+        <form class="modal-body form-grid" action="/vehicle/settings/payment" method="post">
+          <input type="hidden" name="_csrf" value="<%= it.csrf %>">
+          <input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+          <p class="panel-description">Save the day of the month once, and FinPath will prompt when the vehicle payment is due or past due.</p>
+          <label class="field">Payment day of month<input type="number" name="paymentDay" min="1" max="31" value="16" required></label>
+          <div class="modal-actions"><button class="button" type="submit"><%~ it.icon('save') %>Save payment day</button></div>
+        </form>
+      </div></div>
+    </div>
+  <% } else if (it.vehiclePrompt && it.vehiclePrompt.shouldPrompt) { %>
+    <div class="modal fade" id="vehicleDueModal" tabindex="-1" aria-labelledby="vehicleDueTitle" aria-hidden="true" data-auto-open-modal>
+      <div class="modal-dialog modal-dialog-centered"><div class="modal-content glass">
+        <div class="modal-header"><div><p class="eyebrow"><%~ it.icon('vehicle') %><%= it.vehiclePrompt.status === 'passed' ? 'Past due vehicle payment' : 'Vehicle payment due today' %></p>        <h2 id="vehicleDueTitle">Capture vehicle payment</h2></div><button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button></div>
+        <form class="modal-body form-grid" action="/vehicle/payments/due" method="post">
+          <input type="hidden" name="_csrf" value="<%= it.csrf %>">
+          <input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+          <p class="panel-description">Record the payment as completed so the vehicle timeline and payoff balance stay honest.</p>
+          <div class="field-pair"><label class="field">Amount<input name="amount" type="number" value="<%= (it.vehicle.monthly_payment_cents / 100).toFixed(2) %>" min="0.01" max="100000000" step="0.01" required></label><label class="field">Paid on<input name="paymentDate" type="date" value="<%= it.vehiclePrompt.dueDate %>" required></label></div>
+          <label class="field">Principal applied<input name="principal" type="number" value="0.00" min="0" max="100000000" step="0.01" required></label>
+          <label class="field">Note<input name="note" type="text" maxlength="100" value="Due-date vehicle payment capture"></label>
+          <div class="modal-actions"><button class="button ghost" type="button" data-bs-dismiss="modal"><%~ it.icon('close') %>Later</button><button class="button secondary" type="submit"><%~ it.icon('check') %>Mark paid</button></div>
+        </form>
+      </div></div>
+    </div>
+  <% } %>
+  <div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content glass">
+      <div class="modal-header"><h2 id="confirmTitle" class="icon-heading"><%~ it.icon('check') %>Confirm change</h2><button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button></div>
+      <div class="modal-body"><p data-confirm-copy>Confirm this change?</p><div class="modal-actions"><button class="button ghost" type="button" data-bs-dismiss="modal"><%~ it.icon('close') %>Cancel</button><button class="button danger-fill" type="button" data-confirm-submit><%~ it.icon('check') %>Confirm</button></div></div>
+    </div></div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= it.statusCode || 404 %> | FinPath</title>
+  <link rel="icon" href="/assets/favicon.svg?v=<%= it.assetVersion %>" type="image/svg+xml">
+<%~ includeFile('./partials/assets', it) %>
+</head>
+<body>
+  <main class="error-page">
+    <section class="error-shell" aria-labelledby="errorTitle">
+      <div class="error-copy">
+        <p class="eyebrow"><%~ it.icon('route') %><%= it.statusCode || 404 %> / FinPath</p>
+        <h1 id="errorTitle"><%= it.errorTitle || 'That route wandered off' %></h1>
+        <p><%= it.errorDetail || 'The page or action you opened is not available anymore. The dashboard is still right where you left it.' %></p>
+        <div class="error-actions">
+          <a class="button" href="/"><%~ it.icon('home') %>Return</a>
+          <a class="button ghost" href="/login"><%~ it.icon('logout') %>Sign in again</a>
+        </div>
+      </div>
+      <figure class="error-photo">
+        <img src="/assets/error-illustration.svg" alt="A winding path with a signpost and a map pin">
+      </figure>
+    </section>
+  </main>
+</body>
+</html>

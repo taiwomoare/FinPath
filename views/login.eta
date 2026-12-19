@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign In | FinPath</title>
+  <link rel="icon" href="/assets/favicon.svg?v=<%= it.assetVersion %>" type="image/svg+xml">
+  <script src="/theme-init.js?v=<%= it.assetVersion %>"></script>
+  <link rel="stylesheet" href="/styles.css?v=<%= it.assetVersion %>">
+</head>
+<body>
+  <main class="auth-page">
+    <section class="auth-card" aria-labelledby="signInTitle">
+      <a class="brand" href="/login" aria-label="FinPath sign in"><span class="brand-mark"><%~ it.icon('brand') %></span>FinPath</a>
+      <p class="eyebrow"><%~ it.icon('shield') %>Personal finance, in plain sight</p>
+      <p class="auth-slogan display">Your financial path to success starts with seeing every dollar.</p>
+      <h1 id="signInTitle">Sign in to continue.</h1>
+      <p class="lead">Your balances and updates are protected behind your approved Google account.</p>
+      <% if (it.error) { %><p class="notice error" role="alert"><%= it.error %></p><% } %>
+      <% if (it.configured || it.localPass) { %>
+        <% if (it.localPass) { %>
+          <a class="button google-button" href="/auth/local?next=<%= encodeURIComponent(it.next || '/') %>"><%~ it.icon('shield') %>Use localhost pass</a>
+          <p class="auth-detail">Local-only development mode is enabled for this browser session.</p>
+        <% } else { %>
+          <a class="button google-button" href="/auth/google?next=<%= encodeURIComponent(it.next || '/') %>"><%~ it.icon('google') %>Continue with Google</a>
+          <p class="auth-detail">Access is restricted to the approved Google account.</p>
+        <% } %>
+      <% } else { %>
+        <p class="notice error" role="alert">Google sign-in has not been configured on this server yet.</p>
+        <p class="auth-detail">Set the Google OAuth and session environment variables described in the README, then restart the app.</p>
+      <% } %>
+    </section>
+  </main>
+</body>
+</html>

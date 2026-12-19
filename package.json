@@ -1,0 +1,27 @@
+{
+  "name": "finpath",
+  "version": "1.0.0",
+  "description": "Self-hosted personal finance dashboard for one household: debt payoff, cashflow, bills, and vehicle loan tracking.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node scripts/start-dev.js",
+    "test": "node --test",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "apexcharts": "^8.10.1",
+    "eta": "^2.2.0",
+    "express": "^5.2.1",
+    "google-auth-library": "^11.1.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "supertest": "^7.3.1"
+  }
+}

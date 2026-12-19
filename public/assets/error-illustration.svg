@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-labelledby="title">
+  <title id="title">A winding path with a signpost and a map pin</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0f2a33"/>
+      <stop offset="0.55" stop-color="#16403f"/>
+      <stop offset="1" stop-color="#1f5a4a"/>
+    </linearGradient>
+    <linearGradient id="hill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f7d62"/>
+      <stop offset="1" stop-color="#1c4d3d"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#f1cf6b"/>
+      <stop offset="1" stop-color="#f1cf6b" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="800" height="1000" fill="url(#sky)"/>
+  <circle cx="610" cy="230" r="170" fill="url(#sun)" opacity="0.55"/>
+  <circle cx="610" cy="230" r="62" fill="#f1cf6b"/>
+  <g fill="#e8f4f1" opacity="0.18">
+    <circle cx="140" cy="140" r="3"/><circle cx="260" cy="90" r="2"/><circle cx="380" cy="170" r="2.5"/>
+    <circle cx="90" cy="300" r="2"/><circle cx="470" cy="80" r="2"/><circle cx="720" cy="420" r="2.5"/>
+  </g>
+  <path d="M0 610 C 160 540 300 560 420 600 S 680 660 800 590 L800 1000 L0 1000 Z" fill="#245f4c"/>
+  <path d="M0 700 C 180 640 360 690 520 720 S 720 740 800 700 L800 1000 L0 1000 Z" fill="url(#hill)"/>
+  <path d="M420 1000 C 380 900 520 860 470 790 S 300 730 360 660 S 520 620 500 580"
+        fill="none" stroke="#f3e7c4" stroke-width="58" stroke-linecap="round" opacity="0.9"/>
+  <path d="M420 1000 C 380 900 520 860 470 790 S 300 730 360 660 S 520 620 500 580"
+        fill="none" stroke="#c9b98a" stroke-width="6" stroke-dasharray="4 26" stroke-linecap="round"/>
+  <g transform="translate(200 640)">
+    <rect x="-8" y="0" width="16" height="230" rx="6" fill="#6b4f3a"/>
+    <path d="M-10 20 H130 L160 52 L130 84 H-10 Z" fill="#f6efe0"/>
+    <path d="M10 110 H-120 L-150 142 L-120 174 H10 Z" fill="#e5dccb"/>
+    <rect x="10" y="44" width="96" height="10" rx="5" fill="#46aba0"/>
+    <rect x="-112" y="134" width="96" height="10" rx="5" fill="#58d186"/>
+  </g>
+  <g transform="translate(500 470)">
+    <ellipse cx="0" cy="118" rx="34" ry="10" fill="#0b1f1c" opacity="0.35"/>
+    <path d="M0 115 C -46 60 -64 32 -64 0 A64 64 0 0 1 64 0 C 64 32 46 60 0 115 Z" fill="#ff8a5b"/>
+    <circle cx="0" cy="0" r="24" fill="#fff6ec"/>
+  </g>
+  <g fill="#58d186" opacity="0.8">
+    <path d="M90 880 q14 -40 28 0 z"/><path d="M640 860 q12 -34 24 0 z"/><path d="M700 905 q16 -46 32 0 z"/>
+  </g>
+</svg>

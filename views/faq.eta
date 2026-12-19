@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="<%= it.csrf %>">
+  <title>FAQ &amp; setup | FinPath</title>
+  <link rel="icon" href="/assets/favicon.svg?v=<%= it.assetVersion %>" type="image/svg+xml">
+<%~ includeFile('./partials/assets', it) %>
+</head>
+<body>
+  <%~ includeFile('./partials/header', it) %>
+  <main class="page faq-page">
+    <section class="page-title faq-title">
+      <div>
+        <p class="eyebrow"><%~ it.icon('help') %>Help / FAQ &amp; setup</p>
+        <h1>Setting up and using FinPath</h1>
+        <p class="lead">Everything FinPath shows comes from a few numbers you enter. Pick a topic to see where each one lives and how to keep it current.</p>
+      </div>
+      <div class="row-actions">
+        <a class="button ghost" href="/cashflow?month=<%= it.focusMonth %>"><%~ it.icon('cashflow') %>Open Cashflow</a>
+        <a class="button" href="/?month=<%= it.focusMonth %>"><%~ it.icon('focus') %>Back to Focus</a>
+      </div>
+    </section>
+
+    <div class="faq-tabs" data-tabs>
+      <div class="tab-list" role="tablist" aria-label="Help topics">
+        <button class="tab" type="button" role="tab" id="faq-tab-start" aria-controls="faq-start" aria-selected="true">Getting started</button>
+        <button class="tab" type="button" role="tab" id="faq-tab-monthly" aria-controls="faq-monthly" aria-selected="false" tabindex="-1">Monthly routine</button>
+        <button class="tab" type="button" role="tab" id="faq-tab-focus" aria-controls="faq-focus" aria-selected="false" tabindex="-1">Focus</button>
+        <button class="tab" type="button" role="tab" id="faq-tab-debt" aria-controls="faq-debt" aria-selected="false" tabindex="-1">Debt</button>
+        <button class="tab" type="button" role="tab" id="faq-tab-cashflow" aria-controls="faq-cashflow" aria-selected="false" tabindex="-1">Cashflow</button>
+        <button class="tab" type="button" role="tab" id="faq-tab-vehicle" aria-controls="faq-vehicle" aria-selected="false" tabindex="-1">Vehicle</button>
+        <button class="tab" type="button" role="tab" id="faq-tab-customize" aria-controls="faq-customize" aria-selected="false" tabindex="-1">Customize</button>
+        <button class="tab" type="button" role="tab" id="faq-tab-privacy" aria-controls="faq-privacy" aria-selected="false" tabindex="-1">Privacy &amp; data</button>
+      </div>
+
+      <section class="tab-panel panel" role="tabpanel" id="faq-start" aria-labelledby="faq-tab-start" tabindex="0">
+        <div class="tab-panel-intro">
+          <h2>Replace the sample household with yours</h2>
+          <p>A new install starts with a sample US household so every chart has something to draw. Swap each part for your own numbers in this order. It takes about fifteen minutes.</p>
+        </div>
+        <ol class="setup-steps">
+          <li><strong>Add your debts.</strong> On <a class="text-link" href="/debts?month=<%= it.focusMonth %>">Debt</a>, use <em>Add new</em> for each card or loan, then <em>Delete</em> the sample accounts. Fill in the balance, APR, minimum payment, credit limit, due day, and statement close day.</li>
+          <li><strong>Set your income.</strong> On <a class="text-link" href="/cashflow?month=<%= it.focusMonth %>">Cashflow</a>, choose <em>Update income date</em> to save how often you are paid and on which day, then log this month's pay with <em>Salary update</em>.</li>
+          <li><strong>List your recurring bills.</strong> On <a class="text-link" href="/?month=<%= it.focusMonth %>">Focus</a>, use <em>Add bill</em> in the Recurring bill tracker for rent, utilities, insurance, phone, and subscriptions. Edit or delete the samples.</li>
+          <li><strong>Capture your opening cash.</strong> On Focus, choose <em>Update</em> next to Cash on hand. Enter the money already in your account so the month starts from reality.</li>
+          <li><strong>Set up your vehicle, or hide it.</strong> On <a class="text-link" href="/vehicle?month=<%= it.focusMonth %>">Vehicle</a>, choose <em>Update details</em> for your loan, warranty, and service info. No car loan? Hide those sections with <em>Settings</em>.</li>
+        </ol>
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary>How do I run FinPath on my computer?</summary>
+            <p>Install Node.js 22.13 or newer (the current LTS works), then run <code>npm install</code> and <code>npm run dev</code> in the project folder. Open <code>http://localhost:4280</code>. The dev mode uses a localhost-only sign-in, so you don't need Google set up to try it.</p>
+          </details>
+          <details class="faq-item">
+            <summary>How do I sign in with Google instead?</summary>
+            <p>Create an OAuth web client in Google Cloud, then set <code>ALLOWED_EMAIL</code>, <code>GOOGLE_CLIENT_ID</code>, <code>GOOGLE_CLIENT_SECRET</code>, <code>SESSION_SECRET</code>, and <code>APP_BASE_URL</code> and run <code>npm start</code>. Only the one allowed account can sign in. The README walks through each variable.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Can I start with an empty dashboard instead of the sample?</summary>
+            <p>The sample is created only when the database is brand new. The quickest clean start is to delete or edit each sample item from its page. You can also point <code>DB_PATH</code> at a new file and clear the sample from there.</p>
+          </details>
+        </div>
+      </section>
+
+      <section class="tab-panel panel" role="tabpanel" id="faq-monthly" aria-labelledby="faq-tab-monthly" tabindex="0">
+        <div class="tab-panel-intro">
+          <h2>A five-minute monthly check-in</h2>
+          <p>FinPath works month by month. The month picker at the top of the sidebar sets the month every page is looking at, and past months stay saved.</p>
+        </div>
+        <ol class="setup-steps">
+          <li><strong>Start the month.</strong> When a new month begins, Focus shows a <em>New month setup</em> banner. Use it to save your opening cash balance and expected income.</li>
+          <li><strong>Log pay when it lands.</strong> On payday, Cashflow asks you to capture the paycheck. One tap records it for that month.</li>
+          <li><strong>Mark bills paid.</strong> The Bills due this month on Focus lists what's coming up. Choose <em>Mark paid</em> as each bill clears, or <em>Undo paid</em> if you change your mind.</li>
+          <li><strong>Record debt payments.</strong> On Debt, use <em>Record a payoff move</em> after each card payment. Payments update the balance, the trail, and your payoff date.</li>
+          <li><strong>Refresh balances.</strong> When statements arrive, use <em>Update balances</em> to sweep every card at once, or <em>Update</em> on a single card.</li>
+        </ol>
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary>What is the "month in focus"?</summary>
+            <p>It's the month every page is showing. Change it from the calendar field in the sidebar to review or fix an earlier month. Anything you save while looking at a past month is filed under that month.</p>
+          </details>
+          <details class="faq-item">
+            <summary>I forgot to log something last month. Can I fix it?</summary>
+            <p>Yes. Pick that month in the sidebar, then add or edit the entry. Income and expenses take their own date, so they always land in the right month.</p>
+          </details>
+        </div>
+      </section>
+
+      <section class="tab-panel panel" role="tabpanel" id="faq-focus" aria-labelledby="faq-tab-focus" tabindex="0">
+        <div class="tab-panel-intro">
+          <h2>Focus: where this month stands</h2>
+          <p>Focus answers one question: what's left after bills, spending, and debt payments, and where should it go?</p>
+        </div>
+        <dl class="term-grid">
+          <div><dt>Cash on hand</dt><dd>The opening balance you captured for the month. Choose <em>Update</em> to change it.</dd></div>
+          <div><dt>Cash after bills</dt><dd>Opening cash plus income, minus spending and recurring bills.</dd></div>
+          <div><dt>Spare monthly</dt><dd>What's still free after debt payments too. A positive amount can go toward extra payoff.</dd></div>
+          <div><dt>The trail</dt><dd>Your projected total debt falling to zero, with a marker where each account is paid off. It follows the plan you set on Debt.</dd></div>
+          <div><dt>Cash flow</dt><dd>Six months of captured income against spending, so you can spot a drift early. Use <em>View as table</em> for the exact numbers.</dd></div>
+          <div><dt>Income and bill breakdown</dt><dd>How your recurring bills split your take-home pay. Click a bill to edit it.</dd></div>
+        </dl>
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary>Why does Spare monthly say "(est.)"?</summary>
+            <p>This month's income isn't captured yet, so FinPath estimates using last month's income. It switches to the real figure as soon as you log this month's pay.</p>
+          </details>
+          <details class="faq-item">
+            <summary>What are Worth a look alerts?</summary>
+            <p>Short suggestions built from your own data, such as an unpaid bill past its due day or a card near its limit. Dismiss one and it's archived for good.</p>
+          </details>
+        </div>
+      </section>
+
+      <section class="tab-panel panel" role="tabpanel" id="faq-debt" aria-labelledby="faq-tab-debt" tabindex="0">
+        <div class="tab-panel-intro">
+          <h2>Debt: balances and the payoff plan</h2>
+          <p>Keep each account's details accurate and the payoff planner shows when you'll be debt-free, and what an extra payment is worth.</p>
+        </div>
+        <dl class="term-grid">
+          <div><dt>Avalanche</dt><dd>Pays the highest APR first. It costs the least interest overall.</dd></div>
+          <div><dt>Snowball</dt><dd>Pays the smallest balance first. Fewer accounts sooner, for motivation.</dd></div>
+          <div><dt>Extra payment per month</dt><dd>Money on top of every minimum. When a debt is paid off, its minimum rolls into the next target.</dd></div>
+          <div><dt>Saved vs. minimums only</dt><dd>Interest you avoid compared with paying only each minimum, with no rollover.</dd></div>
+        </dl>
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary>How accurate is the payoff date?</summary>
+            <p>It's a projection. It applies today's APRs monthly and assumes no new charges. Refresh balances when statements arrive and the date updates. Changes to the strategy or extra payment are saved for this dashboard and also update the trail on Focus.</p>
+          </details>
+          <details class="faq-item">
+            <summary>A card shows "Not on this pace". What does that mean?</summary>
+            <p>Its minimum doesn't cover the monthly interest, so the balance never reaches zero. Add an extra payment or raise that card's minimum under <em>Details &amp; note</em>.</p>
+          </details>
+          <details class="faq-item">
+            <summary>I logged a payment by mistake.</summary>
+            <p>Find it in the Ledger on the Debt page and choose <em>Reverse</em>. The amount returns to that card's balance.</p>
+          </details>
+        </div>
+      </section>
+
+      <section class="tab-panel panel" role="tabpanel" id="faq-cashflow" aria-labelledby="faq-tab-cashflow" tabindex="0">
+        <div class="tab-panel-intro">
+          <h2>Cashflow: income and spending</h2>
+          <p>Log paychecks and expenses here. Every number on Focus that mentions income or spending comes from this page.</p>
+        </div>
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary>How do I record my salary?</summary>
+            <p>Choose <em>Salary update</em>, enter the take-home amount and the date it landed. Paid twice a month? Log each paycheck on its own date.</p>
+          </details>
+          <details class="faq-item">
+            <summary>How does the payday reminder work?</summary>
+            <p>Save your pay schedule with <em>Update income date</em>. Until you do, FinPath assumes the last workday of the month. On payday, if no income is logged yet, Cashflow prompts you to capture it.</p>
+          </details>
+          <details class="faq-item">
+            <summary>What is "Where it goes"?</summary>
+            <p>A donut of the focus month's spending by category. The five largest categories have their own slice, and the rest share "Other". Name categories consistently, for example always "Groceries", so they group together.</p>
+          </details>
+          <details class="faq-item">
+            <summary>How do I fix or remove an entry?</summary>
+            <p>Choose <em>Edit</em> on any row in Spending history or Income history to change it. The same window has a delete button, which asks you to confirm first.</p>
+          </details>
+        </div>
+      </section>
+
+      <section class="tab-panel panel" role="tabpanel" id="faq-vehicle" aria-labelledby="faq-tab-vehicle" tabindex="0">
+        <div class="tab-panel-intro">
+          <h2>Vehicle: loan, warranty, and service</h2>
+          <p>Track a car loan to payoff, plus the dates and mileage that protect your warranty.</p>
+        </div>
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary>What do I need from my paperwork?</summary>
+            <p>Your finance contract (amount borrowed, APR, term, monthly payment), your warranty booklet (mileage and end dates), and any add-on contracts such as GAP or a service plan. Enter them with <em>Update details</em>.</p>
+          </details>
+          <details class="faq-item">
+            <summary>How is the Road to ownership chart drawn?</summary>
+            <p>It amortizes your latest payoff balance at your APR and monthly payment until the loan reaches zero. Update the payoff balance from your lender each month to keep it honest.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Where do the recall headlines come from?</summary>
+            <p>FinPath looks up public recalls and news for your vehicle's year, make, and model, which come from the vehicle name, for example "2023 Honda CR-V". Nothing else about you is sent.</p>
+          </details>
+        </div>
+      </section>
+
+      <section class="tab-panel panel" role="tabpanel" id="faq-customize" aria-labelledby="faq-tab-customize" tabindex="0">
+        <div class="tab-panel-intro">
+          <h2>Show or hide sections</h2>
+          <p>Every page has a <em>Settings</em> button in its header. Turn sections on or off and the choice is saved for that page.</p>
+        </div>
+        <div class="component-reference">
+          <% it.componentTabs.forEach((entry) => { %>
+            <article>
+              <h3><%= { dashboard: 'Focus', debts: 'Debt', cashflow: 'Cashflow', vehicle: 'Vehicle' }[entry.tab] || entry.tab %></h3>
+              <ul><% entry.options.forEach((label) => { %><li><%= label %></li><% }) %></ul>
+            </article>
+          <% }) %>
+        </div>
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary>How do I switch between light and dark?</summary>
+            <p>Use the <em>Dark</em> or <em>Light</em> button at the bottom of the sidebar. The choice is saved in this browser.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Can I rename categories or bills?</summary>
+            <p>Yes. Open <em>Edit</em> on any bill or entry and change the name. New expense categories appear in the charts as soon as you use them.</p>
+          </details>
+        </div>
+      </section>
+
+      <section class="tab-panel panel" role="tabpanel" id="faq-privacy" aria-labelledby="faq-tab-privacy" tabindex="0">
+        <div class="tab-panel-intro">
+          <h2>Your data stays with you</h2>
+          <p>FinPath is self-hosted. There's no FinPath account and no analytics.</p>
+        </div>
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary>Where is my data stored?</summary>
+            <p>In one SQLite file, <code>data/finance.sqlite</code> by default, or wherever <code>DB_PATH</code> points. Back it up by copying that file while the app is stopped.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Does anything leave my machine?</summary>
+            <p>Only the optional news and recall lookups, which send public search terms such as a vehicle make and model. Set <code>NEWS_DISABLED=1</code> to turn them off completely. Charts and fonts are served by your own server.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Is it safe to reach from my phone?</summary>
+            <p>Put it behind HTTPS, such as a reverse proxy or a private tunnel, and use Google sign-in with your one allowed email. Secure cookies and strict security headers turn on automatically over HTTPS.</p>
+          </details>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

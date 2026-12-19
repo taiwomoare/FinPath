@@ -1,0 +1,26 @@
+<button class="pill-action" type="button" data-bs-toggle="modal" data-bs-target="#componentSettingsModal"><%~ it.icon('settings') %> Settings</button>
+<div class="modal fade" id="componentSettingsModal" tabindex="-1" aria-labelledby="componentSettingsTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered"><div class="modal-content glass">
+    <div class="modal-header">
+      <div><p class="eyebrow"><%~ it.icon('settings') %>Dashboard Settings</p><h2 id="componentSettingsTitle">Choose what to show</h2></div>
+      <button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button>
+    </div>
+    <form class="modal-body form-grid" action="/settings/components" method="post">
+      <input type="hidden" name="_csrf" value="<%= it.csrf %>">
+      <input type="hidden" name="tab" value="<%= it.componentSettings.tab %>">
+      <input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+      <div class="checklist-grid">
+        <% it.componentSettings.options.forEach((component) => { %>
+          <label class="check-row">
+            <input type="checkbox" name="components" value="<%= component.id %>" <% if (component.visible) { %>checked<% } %>>
+            <span><%= component.label %></span>
+          </label>
+        <% }) %>
+      </div>
+      <div class="modal-actions">
+        <button class="button ghost" type="button" data-bs-dismiss="modal"><%~ it.icon('close') %>Cancel</button>
+        <button class="button" type="submit"><%~ it.icon('save') %>Save settings</button>
+      </div>
+    </form>
+  </div></div>
+</div>

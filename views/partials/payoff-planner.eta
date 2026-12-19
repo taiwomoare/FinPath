@@ -1,0 +1,39 @@
+<% const payoff = it.charts.payoff; const summary = payoff.summary; %>
+<section class="panel planner-panel" id="payoffPlanner" data-payoff-root aria-labelledby="payoffPlannerTitle">
+  <div class="panel-head">
+    <div>
+      <p class="eyebrow"><%~ it.icon('target') %>Payoff planner</p>
+      <h2 id="payoffPlannerTitle">Debt payoff</h2>
+      <p class="panel-description">At this pace you are debt-free in <strong data-payoff-stat="debtFree"><%= summary.debtFreeMonth ? it.monthLabel(summary.debtFreeMonth) : 'Not on this pace' %></strong>.</p>
+    </div>
+    <div class="segmented" role="group" aria-label="Payoff strategy">
+      <button type="button" data-payoff-strategy="avalanche" aria-pressed="<%= payoff.strategy === 'avalanche' %>">Avalanche</button>
+      <button type="button" data-payoff-strategy="snowball" aria-pressed="<%= payoff.strategy === 'snowball' %>">Snowball</button>
+    </div>
+  </div>
+  <dl class="planner-stats">
+    <div><dt>Total owed</dt><dd><%= it.currency(summary.totalCents) %></dd><small><%= it.currency(summary.minimumsCents) %> in monthly minimums</small></div>
+    <div><dt>Debt-free by</dt><dd data-payoff-stat="debtFree"><%= summary.debtFreeMonth ? it.monthLabel(summary.debtFreeMonth) : 'Not on this pace' %></dd><small data-payoff-stat="months"><%= summary.monthsToDebtFree === null ? 'Payments do not cover interest yet' : `${summary.monthsToDebtFree} months from now` %></small></div>
+    <div><dt>Interest on this plan</dt><dd data-payoff-stat="interest"><%= it.currency(summary.totalInterestCents) %></dd><small>Projected from today's APRs</small></div>
+    <div><dt>Saved vs. minimums only</dt><dd class="positive" data-payoff-stat="saved"><%= summary.interestSavedCents === null ? 'Not available' : it.currency(summary.interestSavedCents) %></dd><small data-payoff-stat="sooner"><%= summary.monthsSooner ? `${summary.monthsSooner} months sooner than minimums only` : 'Same pace as minimums only' %></small></div>
+  </dl>
+  <label class="inline-field">
+    <span>Extra payment per month</span>
+    <span class="money-input"><span aria-hidden="true">$</span><input type="number" inputmode="decimal" min="0" step="25" value="<%= (payoff.extraCents / 100).toFixed(0) %>" data-payoff-extra aria-describedby="payoffExtraHelp"></span>
+    <small id="payoffExtraHelp">On top of every minimum. Saved for this dashboard.</small>
+  </label>
+  <% if (payoff.accounts.length) { %>
+  <div class="chart-frame" data-chart="payoff" role="img" aria-label="Stacked area chart of each account's balance until payoff"></div>
+  <% } %>
+  <div class="table-scroll">
+    <table class="milestone-table">
+      <thead><tr><th scope="col">Account</th><th scope="col">APR</th><th scope="col">Balance</th><th scope="col">Interest</th><th scope="col">Paid off</th></tr></thead>
+      <tbody data-payoff-milestones>
+        <% payoff.milestones.forEach((debt) => { %>
+          <tr data-milestone><td><%= debt.name %></td><td><%= debt.apr.toFixed(2) %>%</td><td><%= it.currency(debt.balanceCents) %></td><td><%= it.currency(debt.interestCents) %></td><td><%= debt.payoffMonthKey ? it.monthLabel(debt.payoffMonthKey) : 'Not on this pace' %></td></tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+  <p class="planner-note">Avalanche pays the highest APR first and saves the most interest. Snowball clears the smallest balance first for quick wins. Both roll each paid-off minimum into the next debt.</p>
+</section>

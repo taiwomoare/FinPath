@@ -1,0 +1,13 @@
+node_modules/
+data/*
+!data/.gitkeep
+tmp/
+*.log
+.env
+.env.*
+!.env.example
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+.vscode/

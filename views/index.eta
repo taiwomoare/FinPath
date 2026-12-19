@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="<%= it.csrf %>">
+  <title>Focus | FinPath</title>
+  <link rel="icon" href="/assets/favicon.svg?v=<%= it.assetVersion %>" type="image/svg+xml">
+<%~ includeFile('./partials/assets', it) %>
+</head>
+<body>
+  <%~ includeFile('./partials/header', it) %>
+
+  <main class="page focus-page">
+    <% if (it.message) { %><p class="notice success" role="status"><%= it.message %></p><% } %>
+    <% if (it.error) { %><p class="notice error" role="alert"><%= it.error %></p><% } %>
+    <% if (it.showStatementModal) { %>
+      <button class="month-capture-banner" type="button" data-bs-toggle="modal" data-bs-target="#statementModal">
+        <span><strong>New month setup</strong><small>Capture your real cash balance so Focus starts from money already in the account.</small></span>
+        <b><%~ it.icon('update') %>Update balance</b>
+      </button>
+    <% } %>
+    <% if (it.componentSettings.show('mobileSummary')) { %>
+    <section class="mobile-focus-summary" aria-label="<%= it.focusMonthLabel %> quick view">
+      <div class="mobile-summary-head">
+        <h1><%= it.focusMonthLabel %></h1>
+      </div>
+      <div class="mobile-kpi-grid">
+        <article class="stat green"><p><%~ it.icon('cash') %>Real cash</p><strong><%= it.currency(it.previousBalance) %></strong><small>previous balance <button class="kpi-link" type="button" data-bs-toggle="modal" data-bs-target="#statementModal">Update</button></small></article>
+        <article class="stat cyan"><p><%~ it.icon('income') %>Income</p><strong><%= it.currency(it.monthlyIncome) %></strong><small>month capture</small></article>
+        <article class="stat amber"><p><%~ it.icon('bill') %>Bills</p><strong><%= it.currency(it.billsMonthlyTotal) %></strong><small>monthly equivalent</small></article>
+        <article class="stat violet"><p><%~ it.icon('balance') %>Spare monthly<% if (it.spareIncomeFallbackMonth) { %> (est.)<% } %></p><strong><%= it.currency(it.spareAfterBills) %></strong><small><%= it.spareAfterBillsDescription %></small></article>
+        <article class="stat cyan"><p><%~ it.icon('debt') %>Debt</p><strong><%= it.currency(it.totalDebt) %></strong><small><%= it.debts.length %> balances</small></article>
+      </div>
+      <div class="mobile-actions">
+        <a class="button" href="/debts?month=<%= it.focusMonth %>"><%~ it.icon('payment') %>Log payment</a>
+        <a class="button ghost" href="/cashflow?month=<%= it.focusMonth %>"><%~ it.icon('cashflow') %>Update salary or spend</a>
+      </div>
+    </section>
+    <% } %>
+    <section class="focus-hero" aria-labelledby="focusSlogan">
+      <p class="eyebrow">Personal finance, in plain sight</p>
+      <h1 id="focusSlogan">Your financial path to success starts with seeing every dollar.</h1>
+      <p class="lead">Log what comes in and goes out. The trail below shows exactly how far you've come toward each payoff milestone, and what's next.</p>
+    </section>
+    <section class="page-title focus-title" aria-labelledby="monthFocusTitle">
+      <div class="month-focus-copy">
+        <p class="eyebrow"><%~ it.icon('statement') %>Focus / <%= it.focusMonthLabel %></p>
+        <h2 id="monthFocusTitle" class="month-heading"><%= it.focusMonthLabel %></h2>
+        <div class="month-tabs" aria-label="Captured monthly statements">
+          <% if (!it.statements.length) { %>
+            <span class="month-tab active"><%= it.focusMonthLabel %></span>
+          <% } %>
+          <% it.statements.forEach((statement) => { %>
+            <a class="month-tab <%= statement.month_key === it.focusMonth ? 'active' : '' %>" href="/?month=<%= statement.month_key %>"><%= it.monthLabel(statement.month_key) %></a>
+          <% }) %>
+        </div>
+      </div>
+      <div class="focus-actions">
+        <%~ includeFile('./partials/component-settings', it) %>
+        <a class="button ghost" href="/cashflow?month=<%= it.focusMonth %>"><%~ it.icon('cashflow') %>Update salary or spend</a>
+        <a class="button" href="/debts?month=<%= it.focusMonth %>"><%~ it.icon('payment') %>Log a payment</a>
+      </div>
+    </section>
+
+    <% if (it.componentSettings.show('hero')) { %>
+    <section class="kpi-strip feature-first" aria-label="<%= it.focusMonthLabel %> summary">
+      <article class="stat green">
+        <p><%~ it.icon('cash') %>Cash on hand</p>
+        <strong><%= it.currency(it.previousBalance) %></strong>
+        <small>Opening balance <button class="kpi-link" type="button" data-bs-toggle="modal" data-bs-target="#statementModal">Update</button></small>
+      </article>
+      <article class="stat cyan"><p><%~ it.icon('income') %>Income</p><strong><%= it.currency(it.monthlyIncome) %></strong><small>Captured this month</small></article>
+      <article class="stat amber"><p><%~ it.icon('bill') %>Monthly bills</p><strong><%= it.currency(it.billsMonthlyTotal) %></strong><small><%= it.bills.length %> recurring <%= it.bills.length === 1 ? 'bill' : 'bills' %></small></article>
+      <article class="stat <%= it.cashAfterBills >= 0 ? 'green' : 'crimson' %>"><p><%~ it.icon('balance') %>Cash after bills</p><strong class="<%= it.cashAfterBills < 0 ? 'text-danger' : '' %>"><%= it.currency(it.cashAfterBills) %></strong><small>After spending and bills</small></article>
+      <article class="stat violet"><p><%~ it.icon('target') %>Spare monthly<% if (it.spareIncomeFallbackMonth) { %> (est.)<% } %></p><strong class="<%= it.spareAfterBills < 0 ? 'text-danger' : '' %>"><%= it.currency(it.spareAfterBills) %></strong><small title="<%= it.spareAfterBillsDescription %>"><%= it.spareAfterBillsDescription %></small></article>
+      <article class="stat crimson"><p><%~ it.icon('debt') %>Total debt</p><strong><%= it.currency(it.totalDebt) %></strong><small><%= it.debts.length %> open <%= it.debts.length === 1 ? 'account' : 'accounts' %></small></article>
+    </section>
+    <% } %>
+
+    <% if (it.componentSettings.show('trail')) { %>
+    <%~ includeFile('./partials/payoff-trail', it) %>
+    <% } %>
+
+    <div class="content-layout focus-layout">
+      <div class="content-main">
+        <% if (it.componentSettings.show('cashflowChart')) { %>
+        <%~ includeFile('./partials/chart-cashflow', it) %>
+        <% } %>
+        <% if (it.componentSettings.show('allocation')) { %>
+        <section class="allocation-panel panel" aria-labelledby="allocationTitle">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow"><%~ it.icon('progress') %>Monthly Allocation</p>
+              <h2 id="allocationTitle">Income and bill breakdown</h2>
+              <p class="panel-description"><%= it.allocationUsesPreviousIncome ? `Showing ${it.monthLabel(it.allocationIncomeMonth)} income until ${it.focusMonthLabel} is captured.` : 'Recurring bills compared with your monthly take-home pay.' %></p>
+            </div>
+            <a class="text-link" href="/cashflow?month=<%= it.focusMonth %>"><%~ it.icon('cashflow') %> Tune cashflow</a>
+          </div>
+          <div class="allocation-totals">
+            <div><span>Recurring bills</span><strong class="allocation-bills"><%~ it.icon('bill') %><%= it.currency(it.allocation.billsTotal) %></strong></div>
+            <div><span>Available</span><strong class="allocation-available"><%~ it.icon('balance') %><%= it.currency(it.allocation.available) %></strong></div>
+          </div>
+          <% const allocationBills = it.allocation.slices.filter((slice) => slice.type === 'bill'); const allocationSplit = Math.ceil(allocationBills.length / 2); %>
+          <div class="allocation-grid">
+            <div class="donut-wrap" aria-label="Monthly income allocation chart">
+              <svg class="donut" viewBox="0 0 100 100" role="img" aria-labelledby="donutTitle donutDesc">
+                <title id="donutTitle">Monthly allocation</title>
+                <desc id="donutDesc">Breakdown of recurring bills and available income.</desc>
+                <circle class="donut-track" cx="50" cy="50" r="38" pathLength="100"></circle>
+                <% it.allocation.slices.forEach((slice) => { %>
+                  <circle class="donut-slice <%= slice.series %>" cx="50" cy="50" r="38" pathLength="100" stroke="<%= slice.color %>" stroke-dasharray="<%= slice.dash %>" stroke-dashoffset="<%= slice.offset %>"></circle>
+                <% }) %>
+              </svg>
+              <div class="donut-center">
+                <strong><%= it.currency(it.allocationIncome) %></strong>
+                <span><%= it.allocationUsesPreviousIncome ? 'Previous month' : 'income' %></span>
+              </div>
+            </div>
+            <div class="allocation-list allocation-list-left" aria-label="First group of monthly bills">
+              <% allocationBills.slice(0, allocationSplit).forEach((slice) => { %>
+                <a class="allocation-link" href="#editBill<%= slice.id %>" data-bs-toggle="modal" data-bs-target="#editBill<%= slice.id %>" aria-label="Edit <%= slice.label %> bill allocation">
+                  <svg class="allocation-dot" viewBox="0 0 10 10" aria-hidden="true"><circle class="<%= slice.series %>" cx="5" cy="5" r="5" fill="<%= slice.color %>"></circle></svg>
+                  <span><%= slice.label %></span>
+                  <small><%= slice.percent %>%</small>
+                  <strong><%= it.currency(slice.amountCents) %></strong>
+                </a>
+              <% }) %>
+            </div>
+            <div class="allocation-list allocation-list-right" aria-label="Second group of monthly bills">
+              <% allocationBills.slice(allocationSplit).forEach((slice) => { %>
+                <a class="allocation-link" href="#editBill<%= slice.id %>" data-bs-toggle="modal" data-bs-target="#editBill<%= slice.id %>" aria-label="Edit <%= slice.label %> bill allocation">
+                  <svg class="allocation-dot" viewBox="0 0 10 10" aria-hidden="true"><circle class="<%= slice.series %>" cx="5" cy="5" r="5" fill="<%= slice.color %>"></circle></svg>
+                  <span><%= slice.label %></span>
+                  <small><%= slice.percent %>%</small>
+                  <strong><%= it.currency(slice.amountCents) %></strong>
+                </a>
+              <% }) %>
+            </div>
+          </div>
+        </section>
+        <% } %>
+
+        <% if (it.componentSettings.show('debt')) { %>
+        <section class="panel debt-matrix-panel">
+          <div class="panel-head">
+            <div><p class="eyebrow"><%~ it.icon('debt') %>Debt balances</p><h2>Balance by account</h2></div>
+            <a class="text-link" href="/debts?month=<%= it.focusMonth %>"><%~ it.icon('settings') %>Manage debts</a>
+          </div>
+          <% if (it.componentSettings.show('stats')) { %>
+          <div class="debt-highlights" aria-label="Debt highlights">
+            <div><small>Largest balance</small><strong><%= it.largest.name %></strong><span><%= it.currency(it.largest.balance_cents) %></span></div>
+            <div><small>Top 3 concentration</small><strong><%= it.percent(it.topThree, it.totalDebt) %>%</strong><span><%= it.currency(it.topThree) %> of <%= it.currency(it.totalDebt) %></span></div>
+          </div>
+          <% } %>
+          <div class="balance-list">
+            <% it.debts.forEach((debt) => { %>
+              <div class="balance-line">
+                <strong class="balance-name"><%= debt.name %></strong>
+                <progress value="<%= debt.balance_cents %>" max="<%= it.largest.balance_cents %>"><%= it.percent(debt.balance_cents, it.totalDebt) %>%</progress>
+                <span class="balance-amount"><%= it.currency(debt.balance_cents) %></span>
+                <small><%= it.percent(debt.balance_cents, it.totalDebt) %>% of total / <%= debt.credit_limit_cents ? `${it.percent(debt.balance_cents, debt.credit_limit_cents)}% utilization` : 'utilization limit missing' %></small>
+              </div>
+            <% }) %>
+          </div>
+        </section>
+        <% } %>
+
+        <section class="panel bills-panel">
+          <div class="panel-head">
+            <div><p class="eyebrow"><%~ it.icon('bill') %>Monthly Bills</p><h2>Recurring bill tracker</h2><p class="panel-description">Editable obligations that shape your monthly margin.</p></div>
+            <div class="bill-summary">
+              <span><small>Monthly equivalent</small><strong><%= it.currency(it.billsMonthlyTotal) %></strong></span>
+              <button class="button compact" type="button" data-bs-toggle="modal" data-bs-target="#addBillModal"><%~ it.icon('add') %>Add bill</button>
+            </div>
+          </div>
+          <div class="bill-grid">
+            <div class="bill-grid-head" aria-hidden="true"><span>Bill</span><span>Schedule</span><span>Amount</span><span></span></div>
+            <% it.bills.forEach((bill) => { %>
+              <article class="bill-card">
+                <div class="bill-name">
+                  <h3><%= bill.name %></h3>
+                  <p class="bill-category"><%= bill.category %></p>
+                </div>
+                <p class="bill-due">Day <%= bill.due_day %> / <%= bill.frequency %><% if (bill.autopay) { %> / Autopay<% } %><% if (bill.monthStatus === 'paid') { %> <span class="bill-chip paid">Paid</span><% } %></p>
+                <strong><%= it.currency(bill.amount_cents) %></strong>
+                <div class="row-actions">
+                  <button class="mini-button" type="button" data-bs-toggle="modal" data-bs-target="#editBill<%= bill.id %>"><%~ it.icon('edit') %>Edit</button>
+                  <% if (bill.monthStatus === 'paid') { %>
+                    <form action="/bills/<%= bill.id %>/status" method="post">
+                      <input type="hidden" name="_csrf" value="<%= it.csrf %>">
+                      <input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+                      <input type="hidden" name="status" value="unpaid">
+                      <button class="mini-button" type="submit"><%~ it.icon('undo') %>Undo paid</button>
+                    </form>
+                  <% } %>
+                  <form action="/bills/<%= bill.id %>/delete" method="post" data-confirm-message="Delete <%= bill.name %> from your monthly bill tracker?"><input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+                    <input type="hidden" name="_csrf" value="<%= it.csrf %>">
+                    <input type="hidden" name="confirmed" value="">
+                    <button class="mini-button danger" type="submit"><%~ it.icon('delete') %>Delete</button>
+                  </form>
+                </div>
+              </article>
+            <% }) %>
+            <% if (!it.bills.length) { %><p class="empty">No recurring bills yet. Add rent, utilities, or subscriptions to see your monthly margin.</p><% } %>
+          </div>
+        </section>
+
+        <% if (it.componentSettings.show('captures')) { %>
+        <details class="panel collapsible-panel month-captures-card">
+          <summary>
+            <div class="month-captures-summary">
+              <p class="eyebrow"><%~ it.icon('history') %>Month Captures</p>
+              <h2><%= it.focusMonthLabel %> activity</h2>
+              <p class="panel-description"><%= it.captures.length ? `${it.captures.length} captured ${it.captures.length === 1 ? 'item' : 'items'} for this month.` : 'No captures yet for this month.' %></p>
+              <% if (it.captureTrend && it.captureTrend.rows.length) { %>
+                <div class="trend-summary">
+                  <span><small>Latest month</small><strong><%= it.currency(it.captureTrend.latest.amountCents) %></strong></span>
+                  <span><small>Previous month</small><strong><%= it.captureTrend.previous ? it.currency(it.captureTrend.previous.amountCents) : 'No prior month' %></strong></span>
+                  <span><small>Month change</small><strong class="<%= it.captureTrend.latest.changeCents > 0 ? 'text-danger' : it.captureTrend.latest.changeCents < 0 ? 'text-success' : '' %>"><%= it.captureTrend.latest.changeCents > 0 ? '+' : '' %><%= it.currency(it.captureTrend.latest.changeCents) %></strong></span>
+                </div>
+              <% } %>
+            </div>
+            <span class="collapse-indicator"><%~ it.icon('add') %></span>
+          </summary>
+          <div class="collapsible-body">
+            <a class="text-link" href="/cashflow?month=<%= it.focusMonth %>"><%~ it.icon('add') %> Add capture</a>
+            <% if (it.captureTrend && it.captureTrend.rows.length) { %>
+              <div class="capture-trend-card month-captures-history">
+                <div class="month-change-list">
+                  <% it.captureTrend.rows.slice(-4).reverse().forEach((row) => { %>
+                    <span><small><%= it.monthLabel(row.monthKey) %></small><strong><%= it.currency(row.amountCents) %></strong><em class="<%= row.changeCents > 0 ? 'text-danger' : row.changeCents < 0 ? 'text-success' : '' %>"><%= row.previousAmountCents === null ? 'first month' : `${row.changeCents > 0 ? '+' : ''}${it.currency(row.changeCents)}` %></em></span>
+                  <% }) %>
+                </div>
+              </div>
+            <% } %>
+            <% if (!it.captures.length) { %>
+              <p class="empty">No captures yet for this month. Add income or spending in Cashflow, or log payments as they happen.</p>
+            <% } %>
+            <div class="capture-list">
+              <% it.captures.forEach((capture) => { %>
+                <div class="capture-row">
+                  <span class="capture-type"><%= capture.type %></span>
+                  <div><strong><%= capture.title %></strong><small><%= it.dateLabel(capture.date) %> / <%= capture.detail %></small></div>
+                  <strong><%= it.currency(capture.amount_cents) %></strong>
+                </div>
+              <% }) %>
+            </div>
+          </div>
+        </details>
+        <% } %>
+      </div>
+
+      <aside class="content-rail focus-rail" aria-label="Due dates and ownership">
+        <details class="panel collapsible-panel upcoming-card" id="upcomingBills" open>
+          <summary>
+            <div>
+              <p class="eyebrow"><%~ it.icon('bill') %>Upcoming Bills</p>
+              <h2>Bills due this month</h2>
+              <p class="panel-description">The next recurring bills for this focus month.</p>
+            </div>
+            <span class="collapse-indicator"><%~ it.icon('add') %></span>
+          </summary>
+          <div class="collapsible-body">
+            <div class="upcoming-list">
+              <% it.upcomingBills.forEach((bill) => { %>
+                <div class="upcoming-row <%= bill.paymentStatus === 'paid' ? 'paid-row' : '' %>">
+                  <div class="upcoming-copy">
+                    <strong><%= bill.name %></strong>
+                    <small><span class="bill-chip <%= bill.paymentStatus === 'paid' ? 'paid' : bill.status %>"><%= bill.paymentStatus === 'paid' ? 'Paid' : bill.status === 'passed' ? 'Past due' : bill.daysUntil === 0 ? 'Today' : `${bill.daysUntil}d` %></span><%= bill.paymentStatus === 'paid' ? `Paid ${it.dateLabel(bill.paidAt || bill.dueDate)}` : `Due ${it.dateLabel(bill.dueDate)}` %></small>
+                  </div>
+                  <strong class="upcoming-amount"><%= it.currency(bill.amount_cents) %></strong>
+                  <% if (bill.paymentStatus !== 'paid') { %>
+                    <form action="/bills/<%= bill.id %>/status" method="post">
+                      <input type="hidden" name="_csrf" value="<%= it.csrf %>">
+                      <input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+                      <input type="hidden" name="status" value="paid">
+                      <input type="hidden" name="paidAt" value="<%= it.today %>">
+                      <button class="mini-button success" type="submit"><%~ it.icon('check') %>Mark paid</button>
+                    </form>
+                  <% } else { %>
+                    <form action="/bills/<%= bill.id %>/status" method="post">
+                      <input type="hidden" name="_csrf" value="<%= it.csrf %>">
+                      <input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+                      <input type="hidden" name="status" value="unpaid">
+                      <button class="mini-button" type="submit"><%~ it.icon('undo') %>Undo paid</button>
+                    </form>
+                  <% } %>
+                </div>
+              <% }) %>
+              <% if (!it.upcomingBills.length) { %><p class="empty">No bills due this month.</p><% } %>
+            </div>
+            <button class="mini-button primary" type="button" data-bs-toggle="modal" data-bs-target="#addBillModal"><%~ it.icon('add') %>Add bill</button>
+          </div>
+        </details>
+
+        <% if (it.componentSettings.show('vehicle')) { %>
+        <section class="panel vehicle-track-card">
+          <div class="vehicle-track-heading">
+            <div><p class="eyebrow"><%~ it.icon('vehicle') %>Car loan / <%= it.vehicle.maturity_date.slice(0, 4) %></p><h2><%= it.vehicleProfile.financed_model || it.vehicle.name %></h2></div>
+            <a class="mini-button" href="/vehicle?month=<%= it.focusMonth %>#vehicleProfileModal"><%~ it.icon('edit') %>Edit</a>
+          </div>
+          <div class="vehicle-track-facts">
+            <div><small>Loan balance</small><strong><%= it.currency(it.vehicle.balance_cents) %></strong><span>As of <%= it.dateLabel(it.vehicle.balance_as_of) %></span></div>
+            <div><small>Monthly payment</small><strong><%= it.currency(it.vehicle.monthly_payment_cents) %></strong><span>Paid off <%= it.dateLabel(it.vehicle.maturity_date) %></span></div>
+          </div>
+          <a class="text-link" href="/vehicle?month=<%= it.focusMonth %>"><%~ it.icon('loan') %> Open vehicle details</a>
+        </section>
+        <% } %>
+
+        <% if (it.componentSettings.show('activity')) { %>
+        <section class="panel activity-panel">
+          <div class="panel-head">
+            <div><p class="eyebrow"><%~ it.icon('history') %>Recent</p><h2>Debt activity</h2></div>
+          </div>
+          <% if (!it.activity.length) { %>
+            <p class="empty">Your payment activity will appear here.</p>
+          <% } %>
+          <div class="activity-list">
+            <% it.activity.forEach((entry) => { %>
+              <div class="activity-row">
+                <span class="pulse"></span>
+                <div><strong><%= entry.account_name %></strong><small><%= it.dateLabel(entry.activity_date) %> / <%= entry.activity_type === 'payment' ? 'Payment' : 'Balance snapshot' %></small></div>
+                <strong><%= it.currency(entry.amount_cents) %></strong>
+              </div>
+            <% }) %>
+          </div>
+        </section>
+        <% } %>
+
+        <% if (it.componentSettings.show('priorities')) { %>
+        <section class="panel reminder-card">
+          <div>
+            <p class="eyebrow"><%~ it.icon('calendar') %>Daily Capture</p>
+            <h2>8:00 PM check-in</h2>
+            <p class="panel-description">A nightly reminder to log what you spent.</p>
+          </div>
+          <button class="mini-button" type="button" data-bs-toggle="modal" data-bs-target="#reminderModal"><%~ it.icon('settings') %>Adjust</button>
+        </section>
+        <% } %>
+
+        <% if (it.componentSettings.show('statement')) { %>
+        <section class="statement-grid" aria-label="Monthly statement details">
+          <details class="panel collapsible-panel statement-card">
+            <summary>
+              <div>
+                <p class="eyebrow"><%~ it.icon('statement') %>Monthly Statement</p>
+                <h2>Snapshot archive</h2>
+                <p class="panel-description"><%= it.statement ? `${it.currency(it.statement.previous_balance_cents)} opening cash saved for ${it.focusMonthLabel}.` : 'This month has not been statement-captured yet.' %></p>
+              </div>
+              <span class="collapse-indicator"><%~ it.icon('add') %></span>
+            </summary>
+            <div class="collapsible-body">
+              <% if (it.statement) { %>
+                <div class="statement-summary">
+                  <div><span>Previous balance</span><strong><%= it.currency(it.statement.previous_balance_cents) %></strong><small>as of <%= it.dateLabel(it.statement.previous_balance_as_of || `${it.statement.month_key}-01`) %></small></div>
+                  <div><span>Income received</span><strong><%= it.currency(it.statement.income_cents) %></strong></div>
+                  <div><span>Vehicle balance</span><strong><%= it.currency(it.statement.vehicle_balance_cents) %></strong><small>as of <%= it.dateLabel(it.statement.vehicle_balance_as_of) %></small></div>
+                  <div><span>Car payment</span><strong><%= it.currency(it.statement.vehicle_payment_cents) %></strong></div>
+                </div>
+                <% if (it.statement.note) { %><p class="statement-note"><%= it.statement.note %></p><% } %>
+              <% } else { %>
+                <p class="empty">This month has not been statement-captured yet.</p>
+              <% } %>
+              <div class="statement-list">
+                <% it.statements.forEach((statement) => { %>
+                  <a href="/?month=<%= statement.month_key %>" class="<%= statement.month_key === it.focusMonth ? 'active' : '' %>">
+                    <span><%= it.monthLabel(statement.month_key) %></span>
+                    <strong><%= it.currency(statement.previous_balance_cents) %></strong>
+                  </a>
+                <% }) %>
+              </div>
+            </div>
+          </details>
+        </section>
+        <% } %>
+      </aside>
+    </div>
+
+    <% if (it.componentSettings.show('alerts') && it.smartAlerts && it.smartAlerts.length) { %>
+      <details class="panel smart-briefing collapsible-panel" aria-labelledby="smartBriefingTitle">
+        <summary>
+          <div><p class="eyebrow"><%~ it.icon('queue') %>Worth a look</p><h2 id="smartBriefingTitle">What needs attention</h2><p class="panel-description"><%= it.smartAlerts.length %> queued focus <%= it.smartAlerts.length === 1 ? 'signal' : 'signals' %>.</p></div>
+          <span class="collapse-indicator"><%~ it.icon('add') %></span>
+        </summary>
+        <div class="collapsible-body">
+          <button class="alert-count" type="button" data-bs-toggle="modal" data-bs-target="#smartAlertsModal"><%~ it.icon('queue') %><%= it.smartAlerts.length %> Queued</button>
+          <div class="smart-alert-carousel" tabindex="0" aria-label="Alerts carousel">
+            <% it.smartAlerts.forEach((alert) => { %>
+              <article class="smart-alert <%= alert.severity %>" data-smart-alert data-alert-id="<%= alert.id %>" data-alert-title="<%= alert.title %>" data-alert-body="<%= alert.body %>" data-alert-href="<%= alert.actionHref %><%= alert.actionTarget || '' %>" data-alert-label="<%= alert.actionLabel %>" data-alert-target="<%= alert.actionTarget || '' %>" data-alert-type="<%= alert.actionType || '' %>" data-alert-debt-id="<%= alert.debtId || '' %>" data-alert-amount-cents="<%= alert.suggestedAmountCents || '' %>">
+                <span class="alert-icon" aria-hidden="true"><%~ it.icon(alert.severity === 'critical' ? 'alert-critical' : alert.severity === 'warning' ? 'alert-warning' : 'alert-info') %></span>
+                <div><strong><%= alert.title %></strong><small><%= alert.body %></small></div>
+                <a class="mini-button" href="<%= alert.actionHref %><%= alert.actionTarget || '' %>" data-alert-action data-alert-target="<%= alert.actionTarget || '' %>" data-alert-type="<%= alert.actionType || '' %>" data-alert-debt-id="<%= alert.debtId || '' %>" data-alert-amount-cents="<%= alert.suggestedAmountCents || '' %>" data-alert-title="<%= alert.title %>"><%~ it.icon(alert.actionType === 'profile' ? 'settings' : alert.actionType === 'balance' ? 'update' : 'payment') %><%= alert.actionLabel %></a>
+              </article>
+            <% }) %>
+          </div>
+        </div>
+      </details>
+    <% } %>
+    <% if (it.componentSettings.show('news')) { %><%~ includeFile('./partials/daily-news', it) %><% } %>
+  </main>
+
+  <% if (it.smartAlerts && it.smartAlerts.length) { %>
+    <div class="modal fade" id="smartAlertsModal" tabindex="-1" aria-labelledby="smartAlertsTitle" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered"><div class="modal-content glass">
+        <div class="modal-header"><div><p class="eyebrow"><%~ it.icon('queue') %>Suggestions</p><h2 id="smartAlertsTitle">All suggestions</h2></div><button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button></div>
+        <div class="modal-body suggestion-modal-list">
+          <% it.smartAlerts.forEach((alert) => { %>
+            <article class="suggestion-modal-item <%= alert.severity %>">
+              <span class="alert-icon" aria-hidden="true"><%~ it.icon(alert.severity === 'critical' ? 'alert-critical' : alert.severity === 'warning' ? 'alert-warning' : 'alert-info') %></span>
+              <div><strong><%= alert.title %></strong><small><%= alert.body %></small></div>
+              <a class="mini-button" href="<%= alert.actionHref %><%= alert.actionTarget || '' %>" data-alert-action data-alert-target="<%= alert.actionTarget || '' %>" data-alert-type="<%= alert.actionType || '' %>" data-alert-debt-id="<%= alert.debtId || '' %>" data-alert-amount-cents="<%= alert.suggestedAmountCents || '' %>" data-alert-title="<%= alert.title %>"><%~ it.icon(alert.actionType === 'profile' ? 'settings' : alert.actionType === 'balance' ? 'update' : 'payment') %><%= alert.actionLabel %></a>
+            </article>
+          <% }) %>
+        </div>
+      </div></div>
+    </div>
+  <% } %>
+
+  <% if (it.billPrompt) { %>
+    <div class="modal fade" id="billDueModal" tabindex="-1" aria-labelledby="billDueTitle" aria-hidden="true" <% if (!it.showStatementModal) { %>data-auto-open-modal<% } %>>
+      <div class="modal-dialog modal-dialog-centered"><div class="modal-content glass">
+        <div class="modal-header"><div><p class="eyebrow"><%~ it.icon('bill') %><%= it.billPrompt.status === 'passed' ? 'Past due bill' : 'Bill due today' %></p><h2 id="billDueTitle"><%= it.billPrompt.name %></h2></div><button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button></div>
+        <div class="modal-body form-grid">
+          <p class="panel-description"><%= it.currency(it.billPrompt.amount_cents) %> was due <%= it.dateLabel(it.billPrompt.dueDate) %>. Mark it paid if it is handled, or ignore this prompt for now.</p>
+          <div class="statement-modal-summary"><span><%= it.billPrompt.category %></span><strong><%= it.billPrompt.status === 'passed' ? 'Past due' : 'Due today' %></strong></div>
+          <div class="modal-actions">
+            <form action="/bills/<%= it.billPrompt.id %>/status" method="post">
+              <input type="hidden" name="_csrf" value="<%= it.csrf %>">
+              <input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+              <input type="hidden" name="status" value="ignored">
+              <button class="button ghost" type="submit"><%~ it.icon('close') %>Ignore for now</button>
+            </form>
+            <form action="/bills/<%= it.billPrompt.id %>/status" method="post">
+              <input type="hidden" name="_csrf" value="<%= it.csrf %>">
+              <input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+              <input type="hidden" name="status" value="paid">
+              <input type="hidden" name="paidAt" value="<%= it.today %>">
+              <button class="button success" type="submit"><%~ it.icon('check') %>Mark paid</button>
+            </form>
+          </div>
+        </div>
+      </div></div>
+    </div>
+  <% } %>
+
+  <div class="modal fade" id="statementModal" tabindex="-1" aria-labelledby="statementTitle" aria-hidden="true" <% if (it.showStatementModal) { %>data-auto-open-modal<% } %>>
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content glass">
+      <div class="modal-header"><div><p class="eyebrow"><%~ it.icon('statement') %>Month Setup</p><h2 id="statementTitle">Capture <%= it.focusMonthLabel %></h2></div><button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button></div>
+      <form class="modal-body form-grid" action="/statements/month" method="post" data-confirm-message="Save this monthly statement snapshot?"><input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+        <input type="hidden" name="_csrf" value="<%= it.csrf %>"><input type="hidden" name="confirmed" value="yes"><input type="hidden" name="monthKey" value="<%= it.focusMonth %>">
+        <p class="panel-description">Capture the real cash already in your account before relying on this month's income.</p>
+        <div class="field-pair">
+          <label class="field">Previous balance<input name="previousBalance" type="number" min="0" max="100000000" step="0.01" value="<%= it.statementDefaults.previousBalance %>" required></label>
+          <label class="field">Balance captured on<input name="previousBalanceAsOf" type="date" value="<%= it.statementDefaults.previousBalanceAsOf %>" required></label>
+        </div>
+        <div class="field-pair">
+          <label class="field">Income received<input name="income" type="number" min="0" max="100000000" step="0.01" value="<%= it.statementDefaults.income %>" required></label>
+          <label class="field">Car payment<input name="vehiclePayment" type="number" min="0" max="100000000" step="0.01" value="<%= it.statementDefaults.vehiclePayment %>" required></label>
+        </div>
+        <div class="field-pair">
+          <label class="field">Vehicle balance<input name="vehicleBalance" type="number" min="0" max="100000000" step="0.01" value="<%= it.statementDefaults.vehicleBalance %>" required></label>
+          <label class="field">Balance as of<input name="vehicleBalanceAsOf" type="date" value="<%= it.statementDefaults.vehicleBalanceAsOf %>" required></label>
+        </div>
+        <label class="field">Statement note<input name="note" type="text" maxlength="160" placeholder="Optional note for this month"></label>
+        <div class="statement-modal-summary"><span><%= it.focusMonthLabel %></span><strong>Monthly focus will open after saving.</strong></div>
+        <div class="modal-actions"><button class="button ghost" type="button" data-bs-dismiss="modal"><%~ it.icon('close') %>Later</button><button class="button" type="submit"><%~ it.icon('save') %>Save statement</button></div>
+      </form>
+    </div></div>
+  </div>
+
+  <div class="modal fade" id="reminderModal" tabindex="-1" aria-labelledby="reminderTitle" aria-hidden="true" data-reminder-modal>
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content glass">
+      <div class="modal-header"><div><p class="eyebrow"><%~ it.icon('calendar') %>Daily Capture</p><h2 id="reminderTitle">Capture any expenses made today</h2></div><button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button></div>
+      <div class="modal-body form-grid">
+        <p class="panel-description">A quick end-of-day check keeps Focus honest without turning the app into homework.</p>
+        <label class="field">Reminder time<input type="time" value="20:00" data-reminder-time></label>
+        <div class="modal-actions">
+          <button class="button ghost" type="button" data-reminder-save><%~ it.icon('save') %>Save time</button>
+          <a class="button" href="/cashflow?month=<%= it.focusMonth %>"><%~ it.icon('spending') %>Capture expense</a>
+        </div>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="modal fade" id="addBillModal" tabindex="-1" aria-labelledby="addBillTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content glass">
+      <div class="modal-header"><div><p class="eyebrow"><%~ it.icon('add') %>New recurring item</p><h2 id="addBillTitle">Add monthly bill</h2></div><button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button></div>
+      <form class="modal-body form-grid" action="/bills" method="post" data-confirm-message="Save this new bill to your monthly tracker?">
+        <input type="hidden" name="_csrf" value="<%= it.csrf %>"><input type="hidden" name="confirmed" value="">
+        <input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+        <div class="field-pair"><label class="field">Bill name<input name="name" type="text" maxlength="60" required></label><label class="field">Category<input name="category" type="text" maxlength="40" required></label></div>
+        <div class="field-pair"><label class="field">Amount<input name="amount" type="number" min="0.01" max="100000000" step="0.01" required></label><label class="field">Due day<input name="dueDay" type="number" min="1" max="31" required></label></div>
+        <div class="field-pair"><label class="field">Frequency<select name="frequency"><option value="monthly">Monthly</option><option value="weekly">Weekly</option><option value="quarterly">Quarterly</option><option value="annual">Annual</option></select></label><label class="field">Autopay<select name="autopay"><option value="0">No</option><option value="1">Yes</option></select></label></div>
+        <label class="field">Note<input name="note" type="text" maxlength="100"></label>
+        <div class="modal-actions"><button class="button ghost" type="button" data-bs-dismiss="modal"><%~ it.icon('close') %>Cancel</button><button class="button" type="submit"><%~ it.icon('save') %>Save bill</button></div>
+      </form>
+    </div></div>
+  </div>
+  <% it.bills.forEach((bill) => { %>
+    <% const trend = it.billTrends[bill.id] || { points: [], chartPoints: '', minAmountCents: bill.amount_cents, maxAmountCents: bill.amount_cents, changedByCents: 0 }; %>
+    <div class="modal fade" id="editBill<%= bill.id %>" tabindex="-1" aria-labelledby="editBillTitle<%= bill.id %>" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered"><div class="modal-content glass">
+        <div class="modal-header"><div><p class="eyebrow"><%~ it.icon('edit') %>Recurring item</p><h2 id="editBillTitle<%= bill.id %>">Edit <%= bill.name %></h2></div><button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button></div>
+        <form class="modal-body form-grid" action="/bills/<%= bill.id %>/update" method="post" data-confirm-message="Save changes to <%= bill.name %>?">
+          <input type="hidden" name="_csrf" value="<%= it.csrf %>"><input type="hidden" name="confirmed" value="">
+          <input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+          <div class="modal-tabs" role="tablist" aria-label="<%= bill.name %> bill details">
+            <a class="active" href="#billEdit<%= bill.id %>"><%~ it.icon('edit') %>Edit</a>
+            <a href="#billTrend<%= bill.id %>"><%~ it.icon('progress') %>Trend</a>
+          </div>
+          <section id="billEdit<%= bill.id %>" class="modal-tab-panel">
+            <div class="field-pair"><label class="field">Bill name<input name="name" type="text" maxlength="60" value="<%= bill.name %>" required></label><label class="field">Category<input name="category" type="text" maxlength="40" value="<%= bill.category %>" required></label></div>
+            <div class="field-pair"><label class="field">Amount<input name="amount" type="number" min="0.01" max="100000000" step="0.01" value="<%= (bill.amount_cents / 100).toFixed(2) %>" required></label><label class="field">Due day<input name="dueDay" type="number" min="1" max="31" value="<%= bill.due_day %>" required></label></div>
+            <div class="field-pair"><label class="field">Frequency<select name="frequency"><option value="<%= bill.frequency %>"><%= bill.frequency %></option><option value="monthly">Monthly</option><option value="weekly">Weekly</option><option value="quarterly">Quarterly</option><option value="annual">Annual</option></select></label><label class="field">Autopay<select name="autopay"><option value="<%= bill.autopay %>"><%= bill.autopay ? 'Yes' : 'No' %></option><option value="0">No</option><option value="1">Yes</option></select></label></div>
+            <label class="field">Note<input name="note" type="text" maxlength="100" value="<%= bill.note %>"></label>
+          </section>
+          <section id="billTrend<%= bill.id %>" class="modal-tab-panel bill-trend-panel">
+            <div class="trend-summary">
+              <span><small>First saved</small><strong><%= it.currency(trend.points[0]?.amountCents || bill.amount_cents) %></strong></span>
+              <span><small>Current</small><strong><%= it.currency(trend.points.at(-1)?.amountCents || bill.amount_cents) %></strong></span>
+              <span><small>Change</small><strong class="<%= trend.changedByCents > 0 ? 'text-danger' : trend.changedByCents < 0 ? 'text-success' : '' %>"><%= trend.changedByCents > 0 ? '+' : '' %><%= it.currency(trend.changedByCents) %></strong></span>
+            </div>
+            <svg class="bill-trend-chart" viewBox="0 0 100 100" role="img" aria-label="<%= bill.name %> bill trend by month">
+              <line x1="0" y1="88" x2="100" y2="88"></line>
+              <polyline points="<%= trend.chartPoints %>"></polyline>
+              <% trend.points.forEach((point, index) => { %>
+                <% const x = trend.points.length === 1 ? 50 : (index / (trend.points.length - 1)) * 100; const y = trend.maxAmountCents === trend.minAmountCents ? 52 : 88 - ((point.amountCents - trend.minAmountCents) / Math.max(trend.maxAmountCents - trend.minAmountCents, 1)) * 72; %>
+                <circle cx="<%= x.toFixed(1) %>" cy="<%= y.toFixed(1) %>" r="2.6"></circle>
+              <% }) %>
+            </svg>
+            <div class="bill-trend-points">
+              <% trend.points.forEach((point) => { %>
+                <span><small><%= it.monthLabel(point.monthKey) %></small><strong><%= it.currency(point.amountCents) %></strong></span>
+              <% }) %>
+            </div>
+          </section>
+          <div class="modal-actions"><button class="button ghost" type="button" data-bs-dismiss="modal"><%~ it.icon('close') %>Cancel</button><button class="button" type="submit"><%~ it.icon('save') %>Update bill</button></div>
+        </form>
+      </div></div>
+    </div>
+  <% }) %>
+  <div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content glass">
+      <div class="modal-header"><h2 id="confirmTitle" class="icon-heading"><%~ it.icon('check') %>Confirm change</h2><button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button></div>
+      <div class="modal-body"><p data-confirm-copy>Confirm this change?</p><div class="modal-actions"><button class="button ghost" type="button" data-bs-dismiss="modal"><%~ it.icon('close') %>Cancel</button><button class="button danger-fill" type="button" data-confirm-submit><%~ it.icon('check') %>Confirm</button></div></div>
+    </div></div>
+  </div>
+</body>
+</html>

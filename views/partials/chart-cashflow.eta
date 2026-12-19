@@ -1,0 +1,26 @@
+<% const flow = it.charts.cashflow; const lastNet = flow.netCents.at(-1); const avgSpend = Math.round(flow.spendingCents.reduce((sum, value) => sum + value, 0) / flow.spendingCents.length); %>
+<section class="panel chart-panel" aria-labelledby="cashflowChartTitle">
+  <div class="panel-head">
+    <div>
+      <p class="eyebrow"><%~ it.icon('chart') %>Cash flow</p>
+      <h2 id="cashflowChartTitle">Income vs. spending</h2>
+      <p class="panel-description">Captured income and spending, six months through <%= it.focusMonthLabel %>.</p>
+    </div>
+    <dl class="chart-facts">
+      <div><dt>Net, <%= flow.labels.at(-1) %></dt><dd class="<%= lastNet < 0 ? 'text-danger' : 'positive' %>"><%= lastNet < 0 ? '-' : '+' %><%= it.currency(Math.abs(lastNet)) %></dd></div>
+      <div><dt>Avg. spending</dt><dd><%= it.currency(avgSpend) %></dd></div>
+    </dl>
+  </div>
+  <div class="chart-frame" data-chart="cashflow" role="img" aria-label="Grouped bar chart of income and spending for the last six months"></div>
+  <details class="chart-table">
+    <summary>View as table</summary>
+    <table>
+      <thead><tr><th scope="col">Month</th><th scope="col">Income</th><th scope="col">Spending</th><th scope="col">Net</th></tr></thead>
+      <tbody>
+        <% flow.months.forEach((month, index) => { %>
+          <tr><th scope="row"><%= it.monthLabel(month) %></th><td><%= it.currency(flow.incomeCents[index]) %></td><td><%= it.currency(flow.spendingCents[index]) %></td><td class="<%= flow.netCents[index] < 0 ? 'text-danger' : '' %>"><%= it.currency(flow.netCents[index]) %></td></tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </details>
+</section>

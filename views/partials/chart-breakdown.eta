@@ -1,0 +1,26 @@
+<% const breakdown = it.charts.breakdown; %>
+<section class="panel chart-panel" aria-labelledby="breakdownTitle">
+  <div class="panel-head">
+    <div>
+      <p class="eyebrow"><%~ it.icon('spending') %>Where it goes</p>
+      <h2 id="breakdownTitle">Spending by category</h2>
+      <p class="panel-description"><%= it.focusMonthLabel %> · <%= it.currency(breakdown.totalCents) %> spent</p>
+    </div>
+  </div>
+  <% if (breakdown.slices.length) { %>
+  <div class="chart-frame" data-chart="breakdown" role="img" aria-label="Donut chart of <%= it.focusMonthLabel %> spending by category"></div>
+  <details class="chart-table">
+    <summary>View as table</summary>
+    <table>
+      <thead><tr><th scope="col">Category</th><th scope="col">Amount</th><th scope="col">Share</th></tr></thead>
+      <tbody>
+        <% breakdown.slices.forEach((slice) => { %>
+          <tr><th scope="row"><%= slice.label %></th><td><%= it.currency(slice.amountCents) %></td><td><%= slice.percent %>%</td></tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </details>
+  <% } else { %>
+  <p class="empty">No spending captured for <%= it.focusMonthLabel %> yet. Add an expense to see where your money goes.</p>
+  <% } %>
+</section>

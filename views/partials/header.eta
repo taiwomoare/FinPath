@@ -1,0 +1,19 @@
+<header class="site-header">
+  <a class="brand" href="/?month=<%= it.focusMonth %>" aria-label="FinPath home"><span class="brand-mark"><%~ it.icon('brand') %></span>FinPath</a>
+  <form class="header-month" action="<%= it.active === 'dashboard' ? '/' : it.active === 'debts' ? '/debts' : it.active === 'cashflow' ? '/cashflow' : it.active === 'vehicle' ? '/vehicle' : it.active === 'faq' ? '/faq' : '/' %>" method="get" data-month-focus>
+    <input type="month" name="month" value="<%= it.focusMonth %>" required aria-label="Month in focus">
+    <span class="header-month-icon"><%~ it.icon('calendar') %></span>
+  </form>
+  <nav class="nav" aria-label="Primary">
+    <a class="<%= it.active === 'dashboard' ? 'active' : '' %>" href="/?month=<%= it.focusMonth %>"><%~ it.icon('focus') %>Focus</a>
+    <a class="<%= it.active === 'debts' ? 'active' : '' %>" href="/debts?month=<%= it.focusMonth %>"><%~ it.icon('debt') %>Debt</a>
+    <a class="<%= it.active === 'cashflow' ? 'active' : '' %>" href="/cashflow?month=<%= it.focusMonth %>"><%~ it.icon('cashflow') %>Cashflow</a>
+    <a class="<%= it.active === 'vehicle' ? 'active' : '' %>" href="/vehicle?month=<%= it.focusMonth %>"><%~ it.icon('vehicle') %>Vehicle</a>
+    <p class="nav-label">Help</p>
+    <a class="<%= it.active === 'faq' ? 'active' : '' %>" href="/faq?month=<%= it.focusMonth %>"><%~ it.icon('help') %>FAQ &amp; setup</a>
+  </nav>
+  <div class="header-tools">
+    <button class="theme-toggle" type="button" data-theme-toggle aria-label="Switch to dark mode"><span class="sun"><%~ it.icon('sun') %>Light</span><span class="moon"><%~ it.icon('moon') %>Dark</span></button>
+    <form class="logout-form" action="/logout" method="post"><input type="hidden" name="_csrf" value="<%= it.csrf %>"><button class="mini-button" type="submit"><%~ it.icon('logout') %>Sign out</button></form>
+  </div>
+</header>

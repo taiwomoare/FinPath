@@ -1,0 +1,28 @@
+<% if (it.dailyNews && it.dailyNews.length) { %>
+  <details class="panel daily-news collapsible-panel">
+    <summary>
+      <div>
+        <p class="eyebrow"><%~ it.icon('alert-info') %>News headlines</p>
+        <h2><%= it.newsTitle || 'Today worth knowing' %></h2>
+        <p class="panel-description"><%= it.dailyNews.length %> fresh <%= it.dailyNews.length === 1 ? 'item' : 'items' %>.</p>
+      </div>
+      <span class="collapse-indicator"><%~ it.icon('add') %></span>
+    </summary>
+    <div class="collapsible-body">
+      <span class="news-date"><%= it.today %></span>
+      <div class="news-carousel" tabindex="0" aria-label="Daily news carousel">
+        <% it.dailyNews.forEach((item) => { %>
+          <article class="news-card">
+            <div class="news-card-top">
+              <span class="importance <%= String(item.importance || 'Watch').toLowerCase() %>"><%= item.importance || 'Watch' %></span>
+              <small><%= item.source %><% if (item.published_at) { %> / <%= it.dateLabel(item.published_at.slice(0, 10)) %><% } %></small>
+            </div>
+            <h3><%= item.title %></h3>
+            <p><%= item.summary %></p>
+            <a class="mini-button" href="<%= item.url %>" target="_blank" rel="noopener noreferrer"><%~ it.icon('external') %>View more</a>
+          </article>
+        <% }) %>
+      </div>
+    </div>
+  </details>
+<% } %>

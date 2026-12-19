@@ -1,0 +1,11 @@
+  <script src="/theme-init.js?v=<%= it.assetVersion %>"></script>
+<% if (it.charts) { %>
+  <link rel="stylesheet" href="/vendor/apexcharts.css?v=<%= it.chartsVersion %>">
+<% } %>
+  <link rel="stylesheet" href="/styles.css?v=<%= it.assetVersion %>">
+<% if (it.charts) { %>
+  <script type="application/json" id="financeCharts"><%~ it.jsonForScript(it.charts) %></script>
+  <script defer src="/vendor/apexcharts.min.js?v=<%= it.chartsVersion %>"></script>
+  <script type="module" src="/charts.js?v=<%= it.assetVersion %>"></script>
+<% } %>
+  <script defer src="/app.js?v=<%= it.assetVersion %>"></script>

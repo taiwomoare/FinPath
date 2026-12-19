@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="<%= it.csrf %>">
+  <title>Debt | FinPath</title>
+  <link rel="icon" href="/assets/favicon.svg?v=<%= it.assetVersion %>" type="image/svg+xml">
+<%~ includeFile('./partials/assets', it) %>
+</head>
+<body>
+  <%~ includeFile('./partials/header', it) %>
+  <main class="page">
+    <section class="page-title debt-title">
+      <div><p class="eyebrow">Debt / <%= it.focusMonthLabel %></p><h1>Debt position</h1><p class="lead">Balances, interest rates, and the order to pay them down.</p></div>
+      <div class="row-actions"><%~ includeFile('./partials/component-settings', it) %><button class="pill-action" type="button" data-bs-toggle="modal" data-bs-target="#balanceSnapshotModal"><%~ it.icon('update') %> Update balances</button><button class="pill-action primary" type="button" data-bs-toggle="modal" data-bs-target="#addDebtModal"><%~ it.icon('add') %> Add new</button></div>
+    </section>
+    <% if (it.message) { %><p class="notice success" role="status"><%= it.message %></p><% } %>
+    <% if (it.error) { %><p class="notice error" role="alert"><%= it.error %></p><% } %>
+    <% if (it.componentSettings.show('kpis')) { %>
+    <section class="stat-grid debt-kpis feature-first">
+      <article class="stat amber kpi-action" role="button" tabindex="0" data-bs-toggle="modal" data-bs-target="#debtBalancesModal"><p><%~ it.icon('debt') %>Total remaining</p><strong id="debtLiveTotal" class="text-danger"><%= it.currency(it.totalDebt) %></strong><small><%= it.debts.length %> open accounts / tap for balance insight</small></article>
+      <article class="stat green"><p><%~ it.icon('payment') %><%= it.focusMonthLabel %> paid</p><strong><%= it.currency(it.monthDebtPaid) %></strong><small><%= it.monthPaymentCount %> payments logged</small></article>
+      <article class="stat cyan"><p><%~ it.icon('target') %>Highest paid</p><strong><%= it.currency(it.highestPaid.amountCents) %></strong><small><%= it.highestPaid.name %></small></article>
+      <article class="stat violet"><p><%~ it.icon('target') %>Next target</p><strong><%= it.currency(it.nextTarget.balance_cents) %></strong><small><%= it.nextTarget.name %></small></article>
+    </section>
+    <% } %>
+
+    <% if (it.componentSettings.show('planner')) { %>
+    <%~ includeFile('./partials/payoff-planner', it) %>
+    <% } %>
+
+    <div class="content-layout debt-layout">
+      <div class="content-main">
+        <% if (it.componentSettings.show('priority')) { %>
+        <details class="panel collapsible-panel payoff-priority-card" open>
+          <summary>
+            <div><p class="eyebrow"><%~ it.icon('target') %>Payoff Priority</p><h2>Highest APR first</h2><p class="panel-description"><%= it.snowball.length %> open <%= it.snowball.length === 1 ? 'account' : 'accounts' %> sorted by interest cost, then balance.</p></div>
+            <span class="collapse-indicator"><%~ it.icon('add') %></span>
+          </summary>
+          <div class="collapsible-body">
+            <ol class="snowball">
+              <% it.snowball.forEach((debt) => { %>
+                <li>
+                  <div class="snowball-main">
+                    <span><%= debt.name %><small><%= debt.apr.toFixed(2) %>% APR / minimum <%= it.currency(debt.minimum_payment_cents) %> / due day <%= debt.payment_due_day %> / statement closes day <%= debt.statement_close_day %> / <%= debt.credit_limit_cents ? `${it.percent(debt.balance_cents, debt.credit_limit_cents)}% utilization` : 'limit missing' %></small></span>
+                    <strong><%= it.currency(debt.balance_cents) %></strong>
+                  </div>
+                  <progress class="motion-progress snowball-progress" data-animated-progress value="<%= debt.balance_cents %>" max="<%= Math.max(debt.credit_limit_cents, 1) %>"><%= debt.credit_limit_cents ? it.percent(debt.balance_cents, debt.credit_limit_cents) : '0.0' %>%</progress>
+                  <small class="progress-caption"><%= it.percent(debt.balance_cents, it.largestDebtBalance) %>% of largest balance / <%= debt.credit_limit_cents ? `${it.percent(debt.balance_cents, debt.credit_limit_cents)}% utilization` : 'utilization limit missing' %></small>
+                  <section class="debt-note" aria-label="Note for <%= debt.name %>"><strong>Note</strong><p><%= debt.note || 'No note added.' %></p></section>
+                  <div class="row-actions">
+                    <button class="mini-button" type="button" data-bs-toggle="modal" data-bs-target="#debtBalance<%= debt.id %>"><%~ it.icon('update') %>Update</button>
+                    <button class="mini-button" type="button" data-bs-toggle="modal" data-bs-target="#debtProfile<%= debt.id %>"><%~ it.icon('settings') %>Details &amp; note</button>
+                    <form action="/debts/accounts/<%= debt.id %>/delete" method="post" data-confirm-message="Delete <%= debt.name %> and its debt activity history?"><input type="hidden" name="focusMonth" value="<%= it.focusMonth %>"><input type="hidden" name="_csrf" value="<%= it.csrf %>"><input type="hidden" name="confirmed" value=""><button class="inline-delete" type="submit"><%~ it.icon('delete') %>Delete</button></form>
+                  </div>
+                </li>
+              <% }) %>
+            </ol>
+          </div>
+        </details>
+        <% } %>
+        <% if (it.componentSettings.show('ledger')) { %>
+        <details class="panel collapsible-panel table-panel debt-ledger-panel" open>
+          <summary>
+            <div><p class="eyebrow"><%~ it.icon('history') %>Ledger</p><h2>Recent updates</h2></div>
+            <span class="collapse-indicator"><%~ it.icon('add') %></span>
+          </summary>
+          <div class="collapsible-body">
+            <div class="table">
+              <div class="table-header debt-ledger-header" aria-hidden="true"><span>Account</span><span>Type</span><span>Date</span><span>Amount</span><span>Action</span></div>
+              <% it.activity.forEach((entry) => { %>
+                <div class="table-row debt-ledger-row"><strong data-label="Account"><%= entry.account_name %></strong><span data-label="Type"><%= entry.activity_type === 'payment' ? 'Payment' : 'Balance snapshot' %></span><span data-label="Date"><%= it.dateLabel(entry.activity_date) %></span><strong data-label="Amount"><%= it.currency(entry.amount_cents) %></strong><% if (entry.activity_type === 'payment') { %><form data-label="Action" action="/debts/payments/<%= entry.id %>/delete" method="post" data-confirm-message="Reverse and delete this recorded payment?"><input type="hidden" name="_csrf" value="<%= it.csrf %>"><input type="hidden" name="confirmed" value=""><input type="hidden" name="focusMonth" value="<%= it.focusMonth %>"><button class="inline-delete" type="submit"><%~ it.icon('reverse') %>Reverse</button></form><% } else { %><span data-label="Action">...</span><% } %></div>
+              <% }) %>
+              <% if (!it.activity.length) { %><p class="empty">No debt history yet. Make your first update above.</p><% } %>
+            </div>
+          </div>
+        </details>
+        <% } %>
+      </div>
+      <aside class="content-rail" aria-label="Payments and APR">
+      <% if (it.componentSettings.show('payment')) { %>
+      <article class="panel progress-panel">
+        <div class="panel-head"><div><p class="eyebrow"><%~ it.icon('payment') %>Payment</p><h2>Record a payoff move</h2><p class="panel-description">Credit used and ceiling for each account.</p></div></div>
+        <div class="micro-progress-list payoff-credit-list" aria-label="Credit used by debt account">
+          <% it.snowball.forEach((debt) => { %>
+            <div class="payoff-credit-row">
+              <span><%= debt.name %></span>
+              <% if (debt.credit_limit_cents > 0) { %>
+                <progress class="motion-progress debt-radar-progress debt-credit-progress" data-animated-progress value="<%= Math.min(debt.balance_cents, debt.credit_limit_cents) %>" max="<%= debt.credit_limit_cents %>" aria-label="<%= debt.name %> credit used"><%= it.percent(debt.balance_cents, debt.credit_limit_cents) %>% used</progress>
+                <strong><%= it.currency(debt.balance_cents) %><small>used / <%= it.currency(debt.credit_limit_cents) %> ceiling</small></strong>
+              <% } else { %>
+                <span class="payoff-credit-no-limit">No credit ceiling set</span>
+                <strong><%= it.currency(debt.balance_cents) %><small>current balance</small></strong>
+              <% } %>
+            </div>
+          <% }) %>
+        </div>
+        <form class="form-grid" action="/debts/payments" method="post" data-confirm-message="Apply this payment to the selected debt balance?">
+          <input type="hidden" name="_csrf" value="<%= it.csrf %>">
+          <input type="hidden" name="confirmed" value="">
+          <input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+          <label class="field">Account<select name="accountId" required>
+            <% it.snowball.forEach((debt) => { %><option value="<%= debt.id %>"><%= debt.name %> - <%= debt.apr.toFixed(2) %>% APR - <%= it.currency(debt.balance_cents) %></option><% }) %>
+          </select></label>
+          <div class="field-pair">
+            <label class="field">Amount<input type="number" name="amount" min="0.01" max="100000000" step="0.01" required></label>
+            <label class="field">Paid on<input type="date" name="paymentDate" value="<%= it.today %>" required></label>
+          </div>
+          <label class="field">Note (optional)<input type="text" name="note" maxlength="80" placeholder="Extra principal payment"></label>
+          <button class="button secondary" type="submit"><%~ it.icon('payment') %>Apply payment</button>
+        </form>
+      </article>
+      <% } %>
+      <% if (it.componentSettings.show('progress')) { %>
+      <article class="panel progress-panel">
+        <div class="panel-head"><div><p class="eyebrow"><%~ it.icon('apr') %>Interest rates</p><h2>Highest APR</h2><p class="panel-description">Cards are ranked by APR, highest first. Bar length compares each APR with the highest rate across your accounts.</p></div></div>
+        <div class="surface-context" aria-label="Interest rates guide">
+          <span><strong>Long bar</strong><small>Higher APR and greater interest cost per dollar carried.</small></span>
+          <span><strong>APR first</strong><small>Prioritize the highest-rate balance to reduce interest.</small></span>
+        </div>
+        <div class="micro-progress-list apr-progress-list">
+          <% it.snowball.forEach((debt) => { %>
+            <div><span><%= debt.name %></span><progress class="motion-progress debt-radar-progress" data-animated-progress value="<%= debt.apr %>" max="<%= Math.max(it.snowball[0].apr, 1) %>"><%= debt.apr.toFixed(2) %>% APR</progress><strong><%= debt.apr.toFixed(2) %>%<small>APR / <%= it.currency(debt.balance_cents) %></small></strong></div>
+          <% }) %>
+        </div>
+      </article>
+      <% } %>
+      </aside>
+    </div>
+    <% if (it.componentSettings.show('alerts') && it.smartAlerts && it.smartAlerts.length) { %>
+      <details class="smart-briefing panel collapsible-panel" aria-labelledby="debtSmartBriefingTitle">
+        <summary>
+          <div><p class="eyebrow"><%~ it.icon('shield') %>Card alerts</p><h2 id="debtSmartBriefingTitle">What needs attention</h2><p class="panel-description"><%= it.smartAlerts.length %> queued credit <%= it.smartAlerts.length === 1 ? 'signal' : 'signals' %>.</p></div>
+          <span class="collapse-indicator"><%~ it.icon('add') %></span>
+        </summary>
+        <div class="collapsible-body">
+          <button class="alert-count" type="button" data-bs-toggle="modal" data-bs-target="#smartAlertsModal"><%~ it.icon('queue') %><%= it.smartAlerts.length %> Queued</button>
+          <div class="smart-alert-carousel" tabindex="0" aria-label="Card alerts carousel">
+          <% it.smartAlerts.forEach((alert) => { %>
+            <article class="smart-alert <%= alert.severity %>" data-smart-alert data-alert-id="<%= alert.id %>" data-alert-title="<%= alert.title %>" data-alert-body="<%= alert.body %>" data-alert-href="<%= alert.actionHref %><%= alert.actionTarget || '' %>" data-alert-label="<%= alert.actionLabel %>" data-alert-target="<%= alert.actionTarget || '' %>" data-alert-type="<%= alert.actionType || '' %>" data-alert-debt-id="<%= alert.debtId || '' %>" data-alert-amount-cents="<%= alert.suggestedAmountCents || '' %>">
+              <span class="alert-icon" aria-hidden="true"><%~ it.icon(alert.severity === 'critical' ? 'alert-critical' : alert.severity === 'warning' ? 'alert-warning' : 'alert-info') %></span>
+              <div><strong><%= alert.title %></strong><small><%= alert.body %></small></div>
+              <a class="mini-button" href="<%= alert.actionHref %><%= alert.actionTarget || '' %>" data-alert-action data-alert-target="<%= alert.actionTarget || '' %>" data-alert-type="<%= alert.actionType || '' %>" data-alert-debt-id="<%= alert.debtId || '' %>" data-alert-amount-cents="<%= alert.suggestedAmountCents || '' %>" data-alert-title="<%= alert.title %>"><%~ it.icon(alert.actionType === 'profile' ? 'settings' : alert.actionType === 'balance' ? 'update' : 'payment') %><%= alert.actionLabel %></a>
+            </article>
+          <% }) %>
+          </div>
+        </div>
+      </details>
+    <% } %>
+    <% if (it.componentSettings.show('news')) { %><%~ includeFile('./partials/daily-news', it) %><% } %>
+
+  </main>
+  <% if (it.smartAlerts && it.smartAlerts.length) { %>
+    <div class="modal fade" id="smartAlertsModal" tabindex="-1" aria-labelledby="smartAlertsTitle" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered"><div class="modal-content glass">
+        <div class="modal-header"><div><p class="eyebrow"><%~ it.icon('queue') %>Suggestions</p><h2 id="smartAlertsTitle">All suggestions</h2></div><button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button></div>
+        <div class="modal-body suggestion-modal-list">
+          <% it.smartAlerts.forEach((alert) => { %>
+            <article class="suggestion-modal-item <%= alert.severity %>">
+              <span class="alert-icon" aria-hidden="true"><%~ it.icon(alert.severity === 'critical' ? 'alert-critical' : alert.severity === 'warning' ? 'alert-warning' : 'alert-info') %></span>
+              <div><strong><%= alert.title %></strong><small><%= alert.body %></small></div>
+              <a class="mini-button" href="<%= alert.actionHref %><%= alert.actionTarget || '' %>" data-alert-action data-alert-target="<%= alert.actionTarget || '' %>" data-alert-type="<%= alert.actionType || '' %>" data-alert-debt-id="<%= alert.debtId || '' %>" data-alert-amount-cents="<%= alert.suggestedAmountCents || '' %>" data-alert-title="<%= alert.title %>"><%~ it.icon(alert.actionType === 'profile' ? 'settings' : alert.actionType === 'balance' ? 'update' : 'payment') %><%= alert.actionLabel %></a>
+            </article>
+          <% }) %>
+        </div>
+      </div></div>
+    </div>
+  <% } %>
+  <div class="modal fade" id="debtBalancesModal" tabindex="-1" aria-labelledby="debtBalancesTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content glass">
+      <div class="modal-header"><div><p class="eyebrow"><%~ it.icon('debt') %>Balance Insight</p><h2 id="debtBalancesTitle">Days Until First Payoff</h2></div><button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button></div>
+      <div class="modal-body debt-balance-modal">
+        <p class="panel-description">Sorted by APR, then balance. Payoff timing uses this month's logged debt payments as the current payoff pace, falling back to each account minimum when needed.</p>
+        <div class="debt-insight-list">
+          <% it.debtInsights.forEach((debt) => { %>
+            <article class="debt-insight-row">
+              <div>
+                <strong><%= debt.name %> | <%= debt.monthsUntilPayoff ? `${debt.monthsUntilPayoff} months` : 'No estimate' %> | <%= debt.progressPercent %>% paid</strong>
+                <small><%= it.currency(debt.balance_cents) %> remaining / <%= debt.apr.toFixed(2) %>% APR / <%= debt.daysUntilPayoff ? `${debt.daysUntilPayoff} days` : 'payment pace needed' %></small>
+              </div>
+              <div class="debt-insight-badges">
+                <% if (debt.isHighestApr) { %><span class="bill-chip passed">Highest APR</span><% } %>
+                <% if (debt.isHighestBalance) { %><span class="bill-chip soon">Highest amount</span><% } %>
+              </div>
+              <progress class="motion-progress" value="<%= debt.paidCents %>" max="<%= Math.max(debt.balance_cents + debt.paidCents, 1) %>"><%= debt.progressPercent %>%</progress>
+            </article>
+          <% }) %>
+        </div>
+      </div>
+    </div></div>
+  </div>
+  <div class="modal fade" id="balanceSnapshotModal" tabindex="-1" aria-labelledby="balanceSnapshotTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content glass">
+      <div class="modal-header">
+        <div><p class="eyebrow"><%~ it.icon('balance') %>Balance Snapshot</p><h2 id="balanceSnapshotTitle">Current accounts</h2></div>
+        <button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button>
+      </div>
+      <form class="modal-body form-grid" data-live-debt-form action="/debts/balances" method="post" data-confirm-message="Save this complete balance snapshot?">
+        <input type="hidden" name="_csrf" value="<%= it.csrf %>">
+        <input type="hidden" name="confirmed" value="">
+        <input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+        <label class="field compact">Snapshot date<input type="date" name="snapshotDate" value="<%= it.today %>" required></label>
+        <div class="account-fields">
+          <% it.debts.forEach((debt) => { %>
+            <label class="field money"><span><%= debt.name %></span><input type="number" name="debt_<%= debt.id %>" value="<%= (debt.balance_cents / 100).toFixed(2) %>" min="0" max="100000000" step="0.01" required></label>
+          <% }) %>
+        </div>
+        <div class="modal-actions">
+          <button class="mini-button" type="button" data-bs-toggle="modal" data-bs-target="#addDebtModal"><%~ it.icon('add') %>Add account</button>
+          <button class="button ghost" type="button" data-bs-dismiss="modal"><%~ it.icon('close') %>Cancel</button>
+          <button class="button" type="submit"><%~ it.icon('save') %>Save balances</button>
+        </div>
+      </form>
+    </div></div>
+  </div>
+  <% it.snowball.forEach((debt) => { %>
+    <div class="modal fade" id="debtBalance<%= debt.id %>" tabindex="-1" aria-labelledby="debtBalanceTitle<%= debt.id %>" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered"><div class="modal-content glass">
+        <div class="modal-header"><div><p class="eyebrow"><%~ it.icon('debt') %>Card Snapshot</p><h2 id="debtBalanceTitle<%= debt.id %>">Update <%= debt.name %></h2></div><button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button></div>
+        <form class="modal-body form-grid" action="/debts/accounts/<%= debt.id %>/balance" method="post" data-confirm-message="Save this balance snapshot for <%= debt.name %>?">
+          <input type="hidden" name="_csrf" value="<%= it.csrf %>"><input type="hidden" name="confirmed" value=""><input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+          <p class="panel-description">Use this when purchases, interest, fees, or statement timing changed one card without needing a full account sweep.</p>
+          <div class="field-pair">
+            <label class="field">Current balance<input type="number" name="balance" value="<%= (debt.balance_cents / 100).toFixed(2) %>" min="0" max="100000000" step="0.01" required></label>
+            <label class="field">Snapshot date<input type="date" name="snapshotDate" value="<%= it.today %>" required></label>
+          </div>
+          <div class="modal-actions"><button class="button ghost" type="button" data-bs-dismiss="modal"><%~ it.icon('close') %>Cancel</button><button class="button" type="submit"><%~ it.icon('save') %>Save balance</button></div>
+        </form>
+      </div></div>
+    </div>
+    <div class="modal fade" id="debtProfile<%= debt.id %>" tabindex="-1" aria-labelledby="debtProfileTitle<%= debt.id %>" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered"><div class="modal-content glass">
+        <div class="modal-header"><div><p class="eyebrow"><%~ it.icon('calendar') %>Credit Timing</p><h2 id="debtProfileTitle<%= debt.id %>"><%= debt.name %> details</h2></div><button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button></div>
+        <form class="modal-body form-grid" action="/debts/accounts/<%= debt.id %>/profile" method="post" data-confirm-message="Save credit timing details for <%= debt.name %>?">
+          <input type="hidden" name="_csrf" value="<%= it.csrf %>"><input type="hidden" name="confirmed" value=""><input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+          <p class="panel-description">These dates power minimum-payment alerts, statement-window reminders, utilization guidance, and high-APR payoff suggestions.</p>
+          <label class="field">Account name<input type="text" name="name" maxlength="50" value="<%= debt.name %>" required></label>
+          <div class="field-pair">
+            <label class="field">Credit limit<input type="number" name="creditLimit" min="0" max="100000000" step="0.01" value="<%= (debt.credit_limit_cents / 100).toFixed(2) %>" required></label>
+            <label class="field">APR<input type="number" name="apr" min="0" max="99.99" step="0.01" value="<%= debt.apr.toFixed(2) %>" required></label>
+          </div>
+          <div class="field-pair">
+            <label class="field">Minimum payment<input type="number" name="minimumPayment" min="0" max="100000000" step="0.01" value="<%= (debt.minimum_payment_cents / 100).toFixed(2) %>" required></label>
+            <label class="field">Autopay<select name="autopay"><option value="<%= debt.autopay %>"><%= debt.autopay ? 'Yes' : 'No' %></option><option value="0">No</option><option value="1">Yes</option></select></label>
+          </div>
+          <div class="field-pair">
+            <label class="field">Payment due day<input type="number" name="paymentDueDay" min="1" max="31" value="<%= debt.payment_due_day %>" required></label>
+            <label class="field">Statement close day<input type="number" name="statementCloseDay" min="1" max="31" value="<%= debt.statement_close_day %>" required></label>
+          </div>
+          <label class="field">Note<textarea name="note" maxlength="1000" rows="4" placeholder="Add details or updates for this account"><%= debt.note %></textarea></label>
+          <div class="modal-actions"><button class="button ghost" type="button" data-bs-dismiss="modal"><%~ it.icon('close') %>Cancel</button><button class="button" type="submit"><%~ it.icon('save') %>Save details</button></div>
+        </form>
+      </div></div>
+    </div>
+  <% }) %>
+  <div class="modal fade" id="debtPaymentModal" tabindex="-1" aria-labelledby="debtPaymentTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content glass">
+      <div class="modal-header"><div><p class="eyebrow"><%~ it.icon('payment') %>Suggested Action</p><h2 id="debtPaymentTitle">Log a recommended payment</h2></div><button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button></div>
+      <form class="modal-body form-grid" action="/debts/payments" method="post" data-confirm-message="Apply this recommended payment to the selected debt balance?">
+        <input type="hidden" name="_csrf" value="<%= it.csrf %>">
+        <input type="hidden" name="confirmed" value="">
+        <input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+        <p class="panel-description" data-alert-payment-copy>Selecting an alert fills in the card and suggested payment amount. You can adjust before saving.</p>
+        <label class="field">Account<select name="accountId" required data-alert-payment-account>
+          <% it.snowball.forEach((debt) => { %><option value="<%= debt.id %>"><%= debt.name %> - <%= debt.apr.toFixed(2) %>% APR - <%= it.currency(debt.balance_cents) %></option><% }) %>
+        </select></label>
+        <div class="field-pair">
+          <label class="field">Suggested amount<input type="number" name="amount" min="0.01" max="100000000" step="0.01" required data-alert-payment-amount></label>
+          <label class="field">Paid on<input type="date" name="paymentDate" value="<%= it.today %>" required></label>
+        </div>
+        <label class="field">Note (optional)<input type="text" name="note" maxlength="80" value="Smart alert suggested payment" data-alert-payment-note></label>
+        <div class="modal-actions"><button class="button ghost" type="button" data-bs-dismiss="modal"><%~ it.icon('close') %>Cancel</button><button class="button secondary" type="submit"><%~ it.icon('payment') %>Apply payment</button></div>
+      </form>
+    </div></div>
+  </div>
+  <% if (it.debtDuePrompt) { %>
+    <div class="modal fade" id="debtDueModal" tabindex="-1" aria-labelledby="debtDueTitle" aria-hidden="true" data-auto-open-modal>
+      <div class="modal-dialog modal-dialog-centered"><div class="modal-content glass">
+        <div class="modal-header"><div><p class="eyebrow"><%~ it.icon('alert-warning') %><%= it.debtDuePrompt.status === 'passed' ? 'Past due card payment' : 'Card payment due today' %></p><h2 id="debtDueTitle"><%= it.debtDuePrompt.name %></h2></div><button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button></div>
+        <form class="modal-body form-grid" action="/debts/payments" method="post" data-confirm-message="Mark this card payment as paid?">
+          <input type="hidden" name="_csrf" value="<%= it.csrf %>">
+          <input type="hidden" name="confirmed" value="yes">
+          <input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+          <input type="hidden" name="accountId" value="<%= it.debtDuePrompt.id %>">
+          <p class="panel-description">Capture the payment so this card stops showing as due for <%= it.focusMonthLabel %>. Minimum due target: <%= it.currency(it.debtDuePrompt.minimum_payment_cents) %>.</p>
+          <div class="field-pair">
+            <label class="field">Payment amount<input type="number" name="amount" min="0.01" max="100000000" step="0.01" value="<%= ((it.debtDuePrompt.minimumGapCents || it.debtDuePrompt.minimum_payment_cents) / 100).toFixed(2) %>" required></label>
+            <label class="field">Paid on<input type="date" name="paymentDate" value="<%= it.today %>" required></label>
+          </div>
+          <label class="field">Note<input type="text" name="note" maxlength="80" value="Due-date payment capture"></label>
+          <div class="modal-actions"><button class="button ghost" type="button" data-bs-dismiss="modal"><%~ it.icon('close') %>Later</button><button class="button secondary" type="submit"><%~ it.icon('check') %>Mark paid</button></div>
+        </form>
+      </div></div>
+    </div>
+  <% } %>
+  <div class="modal fade" id="addDebtModal" tabindex="-1" aria-labelledby="addDebtTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content glass">
+      <div class="modal-header"><div><p class="eyebrow"><%~ it.icon('add') %>New account</p><h2 id="addDebtTitle">Add a debt balance</h2></div><button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button></div>
+      <form class="modal-body form-grid" action="/debts/accounts" method="post" data-confirm-message="Add this debt account to your payoff plan?">
+        <input type="hidden" name="_csrf" value="<%= it.csrf %>"><input type="hidden" name="confirmed" value=""><input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+        <label class="field">Account name<input type="text" name="name" maxlength="50" required></label>
+        <div class="field-pair">
+          <label class="field">Current balance<input type="number" name="balance" min="0" max="100000000" step="0.01" required></label>
+          <label class="field">Credit limit<input type="number" name="creditLimit" min="0" max="100000000" step="0.01" value="0.00" required></label>
+        </div>
+        <div class="field-pair">
+          <label class="field">APR<input type="number" name="apr" min="0" max="99.99" step="0.01" value="0.00" required></label>
+          <label class="field">Minimum payment<input type="number" name="minimumPayment" min="0" max="100000000" step="0.01" value="0.00" required></label>
+        </div>
+        <div class="field-pair">
+          <label class="field">Payment due day<input type="number" name="paymentDueDay" min="1" max="31" value="1" required></label>
+          <label class="field">Statement close day<input type="number" name="statementCloseDay" min="1" max="31" value="1" required></label>
+        </div>
+        <label class="field">Autopay<select name="autopay"><option value="0">No</option><option value="1">Yes</option></select></label>
+        <label class="field">Note<textarea name="note" maxlength="1000" rows="4" placeholder="Add details or updates for this account"></textarea></label>
+        <div class="modal-actions"><button class="button ghost" type="button" data-bs-dismiss="modal"><%~ it.icon('close') %>Cancel</button><button class="button" type="submit"><%~ it.icon('add') %>Add account</button></div>
+      </form>
+    </div></div>
+  </div>
+  <div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content glass">
+      <div class="modal-header"><h2 id="confirmTitle" class="icon-heading"><%~ it.icon('check') %>Confirm change</h2><button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button></div>
+      <div class="modal-body"><p data-confirm-copy>Confirm this change?</p><div class="modal-actions"><button class="button ghost" type="button" data-bs-dismiss="modal"><%~ it.icon('close') %>Cancel</button><button class="button danger-fill" type="button" data-confirm-submit><%~ it.icon('check') %>Confirm</button></div></div>
+    </div></div>
+  </div>
+</body>
+</html>
