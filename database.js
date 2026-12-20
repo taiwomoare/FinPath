@@ -723,6 +723,10 @@ export function openStore(filename, { seedDate = new Date() } = {}) {
     deleteSpending(id) {
       return db.prepare("DELETE FROM spending_entries WHERE id = ?").run(id).changes > 0;
     },
+    // Removes every expense dated within an inclusive range; returns how many went.
+    clearSpendingBetween(start, end) {
+      return Number(db.prepare("DELETE FROM spending_entries WHERE entry_date >= ? AND entry_date <= ?").run(start, end).changes);
+    },
     createSpendingImport(fileName, payload) {
       db.prepare("DELETE FROM spending_imports WHERE status = 'pending' AND created_at < datetime('now', '-1 day')").run();
       const result = db.prepare("INSERT INTO spending_imports (file_name, payload) VALUES (?, ?)").run(fileName, JSON.stringify(payload));
@@ -786,7 +790,7 @@ export function openStore(filename, { seedDate = new Date() } = {}) {
         SELECT id, file_name, entry_count, total_cents, first_date, last_date, imported_at,
           (SELECT COUNT(*) FROM spending_entries WHERE import_id = spending_imports.id) AS remaining
         FROM spending_imports
-        WHERE status = 'imported'
+        WHERE status = 'imported' AND EXISTS (SELECT 1 FROM spending_entries WHERE import_id = spending_imports.id)
         ORDER BY id DESC
         LIMIT ?
       `).all(limit).map(toObject);

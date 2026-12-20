@@ -50,6 +50,12 @@
             <button class="mini-button success" type="button" data-bs-toggle="modal" data-bs-target="#addIncomeModal"><%~ it.icon('income') %>Salary update</button>
             <button class="mini-button primary" type="button" data-bs-toggle="modal" data-bs-target="#addSpendingInline"><%~ it.icon('spending') %>Expense update</button>
             <button class="mini-button" type="button" data-bs-toggle="modal" data-bs-target="#importSpendingModal"><%~ it.icon('upload') %>Import file</button>
+            <% if (it.spending.length) { const clearTotal = it.spending.reduce((sum, entry) => sum + entry.amount_cents, 0); %>
+            <form action="/cashflow/spending/clear" method="post" data-confirm-message="Delete all <%= it.spending.length %> <%= it.spending.length === 1 ? 'expense' : 'expenses' %> for <%= it.focusMonthLabel %><%= it.periodEnabled ? ` (${it.periodLabel})` : '' %>, totaling <%= it.currency(clearTotal) %>? Income and bills stay. This can't be undone.">
+              <input type="hidden" name="_csrf" value="<%= it.csrf %>"><input type="hidden" name="confirmed" value=""><input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+              <button class="mini-button danger" type="submit" data-clear-month><%~ it.icon('delete') %>Clear month</button>
+            </form>
+            <% } %>
           </div>
         </div>
         <% if (it.spendingTrend && it.spendingTrend.rows.length) { %>

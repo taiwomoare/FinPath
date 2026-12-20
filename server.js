@@ -1707,6 +1707,10 @@ export function createApp({ dbPath = join(here, "data", "finance.sqlite"), authe
     if (query.saved === "1") return "Cashflow entry saved.";
     if (query.periodSaved === "1") return "Tracking period saved.";
     if (query.importCancelled === "1") return "Import cancelled. Nothing was saved.";
+    const cleared = Number(query.cleared);
+    if (Number.isSafeInteger(cleared) && cleared >= 0 && query.cleared !== "") {
+      return `Cleared ${cleared} ${cleared === 1 ? "expense" : "expenses"}. Add them again or use Import file to bring in the right sheet.`;
+    }
     const undone = Number(query.undone);
     if (Number.isSafeInteger(undone) && undone >= 0 && query.undone !== "") {
       return `Import undone. Removed ${undone} ${undone === 1 ? "expense" : "expenses"}.`;
@@ -1994,6 +1998,15 @@ export function createApp({ dbPath = join(here, "data", "finance.sqlite"), authe
     const focusMonth = returnMonth(req.body.focusMonth);
     if (!id || !store.deleteIncome(id)) return res.redirect(`/cashflow?month=${focusMonth}&error=1`);
     return res.redirect(`/cashflow?month=${focusMonth}&saved=1`);
+  });
+  // Clears every expense in one Cashflow month (or pay cycle) so it can be entered again.
+  app.post("/cashflow/spending/clear", requireCsrf, confirmation, (req, res) => {
+    // No fallback month here: a missing or bad month must never clear the current one.
+    const focusMonth = monthKeyInput(req.body.focusMonth);
+    if (!focusMonth) return res.redirect(`/cashflow?month=${returnMonth(req.body.focusMonth)}&error=1`);
+    const period = cashflowPeriods().rangeOf(focusMonth);
+    const cleared = store.clearSpendingBetween(period.start, period.end);
+    return res.redirect(`/cashflow?month=${focusMonth}&cleared=${cleared}`);
   });
   app.post("/cashflow/spending/:id/delete", requireCsrf, confirmation, (req, res) => {
     const id = identifier(req.params.id);

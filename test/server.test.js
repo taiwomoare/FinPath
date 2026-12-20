@@ -1779,3 +1779,64 @@ describe("cashflow pay-cycle tracking", () => {
     assert.doesNotMatch(back.text, /First day of the December cycle/);
   });
 });
+
+describe("clearing a month of spending", () => {
+  function clearMonth(app, session, fields) {
+    return request(app).post("/cashflow/spending/clear").set("Cookie", session.cookie).type("form")
+      .send({ _csrf: session.token, ...fields });
+  }
+
+  it("removes only that month's expenses, after confirmation, and keeps income", async () => {
+    const { app } = newApp();
+    const store = app.locals.store;
+    store.addSpending({ label: "Groceries", amountCents: 4000, date: "2031-03-01", note: "Wrong month A" });
+    store.addSpending({ label: "Dining", amountCents: 2500, date: "2031-03-31", note: "Wrong month B" });
+    store.addSpending({ label: "Gas", amountCents: 3000, date: "2031-04-01", note: "April stays" });
+    store.addIncome({ label: "Salary", amountCents: 500000, date: "2031-03-15", note: "March pay stays" });
+    const session = await formSession(app, "/cashflow?month=2031-03");
+
+    const page = await request(app).get("/cashflow?month=2031-03").expect(200);
+    assert.match(page.text, /data-confirm-message="Delete all 2 expenses for March 2031, totaling \$65\.00\?/);
+    assert.match(page.text, /data-clear-month/);
+
+    await clearMonth(app, session, { focusMonth: "2031-03" }).expect(400);
+    assert.equal(store.spending().filter((entry) => entry.entry_date.startsWith("2031-03")).length, 2, "nothing cleared without confirmation");
+
+    // A missing or bad month never falls back to clearing the current one.
+    await clearMonth(app, session, { confirmed: "yes" }).expect(302).expect("Location", /error=1/);
+    await clearMonth(app, session, { confirmed: "yes", focusMonth: "nope" }).expect(302).expect("Location", /error=1/);
+    assert.equal(store.spending().filter((entry) => entry.entry_date.startsWith("2031-03")).length, 2);
+
+    await clearMonth(app, session, { confirmed: "yes", focusMonth: "2031-03" })
+      .expect(302).expect("Location", "/cashflow?month=2031-03&cleared=2");
+    const after = await request(app).get("/cashflow?month=2031-03&cleared=2").expect(200);
+    assert.match(after.text, /Cleared 2 expenses\./);
+    assert.doesNotMatch(after.text, /Wrong month [AB]/);
+    assert.doesNotMatch(after.text, /data-clear-month/, "nothing left to clear");
+    assert.match(after.text, /March pay stays/);
+    assert.ok(store.spending().some((entry) => entry.note === "April stays"));
+  });
+
+  it("follows the pay cycle and drops emptied imports from Recent imports", async () => {
+    const { app } = newApp();
+    const store = app.locals.store;
+    store.saveSetting("cashflow.period", "cycle");
+    store.saveSetting("cashflow.cycle_day", "23");
+    store.addSpending({ label: "Groceries", amountCents: 1000, date: "2031-05-22", note: "May cycle" });
+    const importId = store.createSpendingImport("june.csv", {});
+    store.commitSpendingImport(importId, [
+      { date: "2031-05-23", description: "June cycle import", category: "Food", amountCents: 2000 },
+      { date: "2031-06-22", description: "June cycle import end", category: "Food", amountCents: 3000 },
+    ]);
+    assert.equal(store.recentSpendingImports().length, 1);
+    const session = await formSession(app, "/cashflow?month=2031-06");
+
+    const page = await request(app).get("/cashflow?month=2031-06").expect(200);
+    assert.match(page.text, /Delete all 2 expenses for June 2031 \(May 23 – Jun 22\), totaling \$50\.00\?/);
+
+    await clearMonth(app, session, { confirmed: "yes", focusMonth: "2031-06" })
+      .expect(302).expect("Location", "/cashflow?month=2031-06&cleared=2");
+    assert.deepEqual(store.spending().filter((entry) => entry.entry_date.startsWith("2031-")).map((entry) => entry.note), ["May cycle"]);
+    assert.equal(store.recentSpendingImports().length, 0, "an import with nothing left is not offered for undo");
+  });
+});

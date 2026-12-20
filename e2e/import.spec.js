@@ -64,6 +64,28 @@ test.describe("Cashflow: spreadsheet import", () => {
     await expect(rows.filter({ hasText: tag })).toHaveCount(0);
   });
 
+  test("clear a month imported by mistake, then it is empty and ready to redo", async ({ page }, testInfo) => {
+    // Each project gets its own month so the clear never touches another test's rows.
+    const month = testInfo.project.name === "mobile" ? "2033-08" : "2033-07";
+    const [year, mm] = month.split("-");
+    const tag = `${testInfo.project.name}-clear-${Date.now().toString(36)}`;
+    await openPage(page, `/cashflow?month=${month}`);
+    const modal = await chooseFile(page, "wrong-month.csv", `Date,Description,Amount\n${mm}/03/${year},Rent ${tag},1500\n${mm}/04/${year},Food ${tag},25.50\n`);
+    await Promise.all([page.waitForURL(/\/cashflow\/import\/\d+/), modal.getByRole("button", { name: "Review import" }).click()]);
+    await page.locator("[data-import-submit]").click();
+    await confirmAndWait(page, /imported=\d+/);
+    const rows = page.locator(".spending-table .cashflow-table-row");
+    await expect(rows.filter({ hasText: tag })).toHaveCount(2);
+
+    await page.locator("[data-clear-month]").click();
+    await expect(page.locator("[data-confirm-copy]")).toContainText("Delete all 2 expenses");
+    await expect(page.locator("[data-confirm-copy]")).toContainText("$1,525.50");
+    await confirmAndWait(page, /cleared=2/);
+    await expect(page.locator(".notice.success")).toContainText("Cleared 2 expenses");
+    await expect(rows).toHaveCount(0);
+    await expect(page.locator("[data-clear-month]")).toHaveCount(0);
+  });
+
   test("a sheet without the needed columns explains what to fix", async ({ page }) => {
     await openPage(page, "/cashflow?month=2030-03");
     const modal = await chooseFile(page, "colors.csv", "Name,Color\nA,blue\n");

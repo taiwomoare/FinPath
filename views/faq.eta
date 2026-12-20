@@ -215,6 +215,10 @@
             <p>Right after an import, choose <em>Undo import</em> in the green message. Later, open <em>Import file</em> again: <em>Recent imports</em> lists your last five files, each with an <em>Undo</em> button. Undo removes only the expenses that came from that file.</p>
           </details>
           <details class="faq-item">
+            <summary>I loaded the wrong month. How do I start that month over?</summary>
+            <p>Open the month on Cashflow and choose <em>Clear month</em> in Spending history. FinPath shows how many expenses and what total it will delete, and nothing changes until you confirm. It removes every expense in that month, or in that pay cycle if you track by pay cycle, whether you typed it or imported it. Income and bills stay. This can't be undone, so if only one file was wrong, <em>Undo import</em> is the gentler choice. Then add the expenses again or import the right file.</p>
+          </details>
+          <details class="faq-item">
             <summary>How does the payday reminder work?</summary>
             <p>Save your pay schedule with <em>Update income date</em>. Until you do, FinPath assumes the last workday of the month. On payday, if no income is logged yet, Cashflow prompts you to capture it.</p>
           </details>
