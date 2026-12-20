@@ -1,4 +1,5 @@
 import express from "express";
+import { rateLimit } from "express-rate-limit";
 import multer from "multer";
 import { renderFile } from "eta";
 import { createHash, randomUUID } from "node:crypto";
@@ -1130,7 +1131,7 @@ function monthCaptures({ income, spending, debtActivity, vehiclePayments }) {
   ].sort((left, right) => right.date.localeCompare(left.date));
 }
 
-export function createApp({ dbPath = join(here, "data", "finance.sqlite"), authentication, currentDate = () => new Date(), newsProvider, seedDate } = {}) {
+export function createApp({ dbPath = join(here, "data", "finance.sqlite"), authentication, currentDate = () => new Date(), newsProvider, seedDate, requestsPerMinute = 600 } = {}) {
   // Sample data on a brand-new database is dated relative to first run so the demo looks current.
   const store = openStore(dbPath, { seedDate: seedDate ?? (typeof currentDate === "function" ? currentDate() : currentDate) });
   const news = newsProvider === false
@@ -1159,6 +1160,20 @@ export function createApp({ dbPath = join(here, "data", "finance.sqlite"), authe
   app.set("views", join(here, "views"));
   app.use(securityHeaders);
   app.use(express.static(join(here, "public"), { etag: true, maxAge: "1h", index: false }));
+  // Every page, form, and sign-in step shares one budget per address. Static files above don't count.
+  app.use(rateLimit({
+    windowMs: 60_000,
+    limit: requestsPerMinute,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    // Tailscale and other local proxies add X-Forwarded-For; limits key on the direct peer on purpose.
+    validate: { xForwardedForHeader: false },
+    handler: (req, res, next) => next(Object.assign(new Error("Too many requests"), {
+      status: 429,
+      title: "Slow down a moment",
+      detail: "That was a lot of requests in a short time. Wait a minute, then try again.",
+    })),
+  }));
   app.get("/vendor/apexcharts.min.js", (req, res, next) => {
     res.set("Cache-Control", "public, max-age=86400");
     res.sendFile(join(apexDist, "apexcharts.min.js"), (error) => error && next());

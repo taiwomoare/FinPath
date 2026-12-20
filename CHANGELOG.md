@@ -2,6 +2,20 @@
 
 What's new in each FinPath release. To update your copy, see [Updating](README.md#updating) in the README.
 
+## 1.1.1 (December 2026)
+
+Security fixes found by GitHub code scanning. Updating is recommended for everyone.
+
+### Fixed
+
+- **Sign-in redirect.** A crafted sign-in link could send you to another website after you signed in. FinPath now only returns you to its own pages.
+- **Request limits.** FinPath now slows down any single address that sends more than 600 requests a minute, which protects sign-in and file downloads from floods. Normal use never comes close, and page styles, scripts, and icons don't count toward the limit.
+- **News text.** Headlines that were encoded twice by a feed are now decoded once, the way the feed meant them.
+
+### Updating from 1.1.0
+
+Run `npm install` after pulling, because this release adds one package (`express-rate-limit`).
+
 ## 1.1.0 (December 2026)
 
 This release is about getting your spending into FinPath faster and tracking it the way you actually get paid.

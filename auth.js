@@ -64,9 +64,21 @@ function validatedBaseUrl(value) {
   return url;
 }
 
+// Only paths on this app. Browsers read "/\host" like "//host", so backslashes and control
+// characters are refused, and the target is rebuilt from a parse that must stay on our origin.
+const REDIRECT_BASE = "http://finpath.invalid";
 function safeRedirectTarget(value) {
-  if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) return "/";
-  return value.startsWith("/auth/") || value.startsWith("/login") ? "/" : value;
+  if (typeof value !== "string" || !value.startsWith("/") || /[\\\u0000-\u001f\u007f]/.test(value)) return "/";
+  let url;
+  try {
+    url = new URL(value, REDIRECT_BASE);
+  } catch {
+    return "/";
+  }
+  if (url.origin !== REDIRECT_BASE) return "/";
+  const target = `${url.pathname}${url.search}${url.hash}`;
+  if (target.startsWith("//") || target.startsWith("/auth/") || target.startsWith("/login")) return "/";
+  return target;
 }
 
 function icon(name, label = "") {

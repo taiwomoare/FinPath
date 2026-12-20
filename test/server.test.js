@@ -1840,3 +1840,39 @@ describe("clearing a month of spending", () => {
     assert.equal(store.recentSpendingImports().length, 0, "an import with nothing left is not offered for undo");
   });
 });
+
+describe("security hardening", () => {
+  const localAuth = {
+    appBaseUrl: "http://localhost:8000",
+    sessionSecret: "a-long-test-session-secret-that-never-leaves-the-server",
+    localPass: true,
+  };
+
+  it("only redirects to paths on this app after sign-in", async () => {
+    const { app } = newApp(null, localAuth);
+    const cases = [
+      ["/\\evil.example", "/"],
+      ["/\\/evil.example", "/"],
+      ["//evil.example", "/"],
+      ["/\t/evil.example", "/"],
+      ["https://evil.example", "/"],
+      ["/login?next=%2F", "/"],
+      ["/auth/local", "/"],
+      ["/cashflow?month=2026-05", "/cashflow?month=2026-05"],
+      ["/%5Cevil.example", "/%5Cevil.example"],
+    ];
+    for (const [next, expected] of cases) {
+      const response = await request(app).get(`/auth/local?next=${encodeURIComponent(next)}`).expect(302);
+      assert.equal(response.headers.location, expected, `next=${JSON.stringify(next)}`);
+    }
+  });
+
+  it("slows down a flood of requests but never counts static files", async () => {
+    const { app } = newApp(null, false, { requestsPerMinute: 3 });
+    for (let index = 0; index < 5; index += 1) await request(app).get("/styles.css").expect(200);
+    for (let index = 0; index < 3; index += 1) await request(app).get("/health").expect(200);
+    const limited = await request(app).get("/").expect(429);
+    assert.match(limited.text, /Slow down a moment/);
+    assert.ok(limited.headers["retry-after"], "tells the browser when to retry");
+  });
+});

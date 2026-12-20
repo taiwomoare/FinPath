@@ -104,17 +104,17 @@ export function isUsNewsItem(item) {
   return !foreign || american;
 }
 
+const namedEntities = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+
+// One pass, so "&amp;lt;" becomes the text "&lt;" and is never decoded twice.
 function decodeEntities(value = "") {
   return String(value)
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&#x([0-9a-f]+);/gi, (_, code) => String.fromCodePoint(Number.parseInt(code, 16)))
-    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)));
+    .replace(/&(?:#x([0-9a-f]+)|#(\d+)|([a-z]+));/gi, (match, hex, decimal, name) => {
+      if (name) return namedEntities[name.toLowerCase()] ?? match;
+      const code = hex ? Number.parseInt(hex, 16) : Number(decimal);
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
+    });
 }
 
 function withoutSuffix(text, suffix) {
@@ -131,8 +131,10 @@ function cleanItemText(item) {
   return { ...item, title, summary };
 }
 
+// RSS descriptions are HTML inside XML: decode the XML layer, drop the tags, then decode the
+// HTML text (such as &nbsp;). Each layer is decoded exactly once.
 function stripHtml(value = "") {
-  return decodeEntities(value).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  return decodeEntities(decodeEntities(value).replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
 }
 
 function tagValue(xml, tag) {
