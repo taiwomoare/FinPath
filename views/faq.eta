@@ -298,6 +298,18 @@
             <p>No. The file is read in memory on your own server and then thrown away. Only the rows you confirm are saved, as ordinary spending entries. If you leave a review screen without importing, its rows are cleared within a day.</p>
           </details>
           <details class="faq-item">
+            <summary>Can the people who make FinPath see my numbers?</summary>
+            <p>No. Each person runs their own copy, and nothing you enter is sent to the makers of FinPath. There's no account, no tracking, and no way for anyone else to look at your data. That also means nobody can recover it for you, so keep a backup of your database file.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Is FinPath financial advice?</summary>
+            <p>No. FinPath is a tracking tool. Payoff dates, interest estimates, and projections are calculated from the numbers you enter and can differ from what your lender or bank reports. Check important figures against your statements, and talk to a qualified professional before making big financial decisions.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Is FinPath connected to the banks and brands in the sample data?</summary>
+            <p>No. Names such as Chase, Citi, American Express, Target, Affirm, and Honda appear only as realistic examples. FinPath isn't affiliated with or endorsed by any of them, and the sample balances and rates are made up. Replace them with your own accounts.</p>
+          </details>
+          <details class="faq-item">
             <summary>Is it safe to reach from my phone?</summary>
             <p>Put it behind HTTPS, such as a reverse proxy or a private tunnel, and use Google sign-in with your one allowed email. Secure cookies and strict security headers turn on automatically over HTTPS.</p>
           </details>

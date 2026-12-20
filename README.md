@@ -114,6 +114,18 @@ The browser tests start their own server on port 4199 with a temporary database 
 
 Everything is stored in the one SQLite file at `DB_PATH`. Nothing leaves your computer except the optional news and recall lookups, which only send public search terms such as your car's make and model. To back up, copy that file while the app is stopped. Never commit the `data/` folder. The `.gitignore` already leaves it out.
 
+## Disclaimer
+
+FinPath is a personal tracking tool, not financial, legal, or tax advice. Payoff dates, interest figures, and projections are estimates based on the numbers you enter, and they can differ from what your lender or bank reports. Check important figures against your statements, and talk to a qualified professional before making major financial decisions.
+
+You run your own copy, and your data stays on your computer. The people who make FinPath never receive, see, or store it, and can't recover it if it's lost. You're responsible for your own backups, for securing your setup, and for how you use the app.
+
+Google sign-in, the news feeds, and the NHTSA recall lookup are outside services with their own terms and privacy policies.
+
+The sample data uses real product names, such as Chase Freedom Unlimited, Citi Double Cash, Amex Blue Cash Everyday, Target Circle Card, Affirm, and Honda CR-V, only as realistic examples. FinPath isn't affiliated with or endorsed by any of these companies, all trademarks belong to their owners, and the sample balances and rates are made up.
+
+FinPath is provided "as is", without warranty of any kind, as described in the [MIT license](LICENSE).
+
 ## License
 
 FinPath is released under the [MIT license](LICENSE).
