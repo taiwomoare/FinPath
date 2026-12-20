@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="<%= it.csrf %>">
+  <title>Review import | FinPath</title>
+  <link rel="icon" href="/assets/favicon.svg?v=<%= it.assetVersion %>" type="image/svg+xml">
+<%~ includeFile('./partials/assets', it) %>
+</head>
+<body>
+  <%~ includeFile('./partials/header', it) %>
+  <%
+    const record = it.importRecord;
+    const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+    const readyCount = it.fresh.length;
+    const canImport = readyCount > 0 || it.possible.length > 0;
+  %>
+  <main class="page import-review">
+    <section class="page-title">
+      <div>
+        <p class="eyebrow"><%~ it.icon('sheet') %>Cashflow / Import review</p>
+        <h1>Review your import</h1>
+        <p class="lead">From <strong><%= record.file_name %></strong><% if (it.firstDate) { %>, <%= it.dateLabel(it.firstDate) %><% if (it.lastDate !== it.firstDate) { %> to <%= it.dateLabel(it.lastDate) %><% } %><% } %>. Nothing is saved until you choose Import.</p>
+      </div>
+      <div class="row-actions">
+        <form action="/cashflow/import/<%= record.id %>/cancel" method="post">
+          <input type="hidden" name="_csrf" value="<%= it.csrf %>"><input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+          <button class="button ghost" type="submit"><%~ it.icon('close') %>Cancel import</button>
+        </form>
+      </div>
+    </section>
+
+    <section class="stat-grid compact-stats import-stats" aria-label="Import summary">
+      <article class="stat green"><p><%~ it.icon('check') %>Ready to import</p><strong><%= readyCount %></strong><small data-ready-total><%= it.currency(it.freshTotal) %></small></article>
+      <article class="stat amber"><p><%~ it.icon('alert-warning') %>Possible duplicates</p><strong><%= it.possible.length %></strong><small><%= it.possible.length ? 'left out unless you include them' : 'none found' %></small></article>
+      <article class="stat cyan"><p><%~ it.icon('history') %>Already in FinPath</p><strong><%= it.exact.length %></strong><small>skipped</small></article>
+      <article class="stat violet"><p><%~ it.icon('alert-info') %>Rows not used</p><strong><%= it.skipped.length %></strong><small><%= it.skipped.length ? 'listed below' : 'every row was read' %></small></article>
+    </section>
+
+    <% if (it.invalidRows.length) { %>
+    <p class="notice error" role="alert"><%= it.invalidRows.length === 1 ? 'Row' : 'Rows' %> <%= it.invalidRows.join(', ') %> <%= it.invalidRows.length === 1 ? 'needs' : 'need' %> a date, a description, and an amount above $0. They're marked in red below. Your other changes are kept.</p>
+    <% } %>
+    <form class="panel import-confirm" id="importConfirmForm" action="/cashflow/import/<%= record.id %>/confirm" method="post" data-confirm-message="Add these expenses to Cashflow?">
+      <input type="hidden" name="_csrf" value="<%= it.csrf %>">
+      <input type="hidden" name="confirmed" value="">
+      <input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+      <div class="panel-head">
+        <div>
+          <h2 class="icon-heading"><%~ it.icon('spending') %>Ready to import</h2>
+          <p class="panel-description"><%= it.spendingSign < 0 ? 'Purchases were negative numbers in this file, so they are shown here as positive spending.' : 'Each row becomes a spending entry on Cashflow, filed under the month of its date.' %></p>
+        </div>
+        <button class="button" type="submit" data-import-submit data-ready="<%= readyCount %>" data-possible="<%= it.possible.length %>"<%= canImport ? '' : ' disabled' %>><%~ it.icon('upload') %><span data-import-label><%= readyCount ? `Import ${plural(readyCount, 'expense')}` : 'Nothing new to import' %></span></button>
+      </div>
+      <% if (it.inferredCount && it.assumedMonth) { %>
+      <p class="import-note"><%~ it.icon('calendar') %><span><strong><%= plural(it.inferredCount, 'date') %> <%= it.inferredCount === 1 ? 'was' : 'were' %> missing a year or month</strong>, so <%= it.inferredCount === 1 ? 'it was' : 'they were' %> read as <strong><%= it.monthLabel(it.assumedMonth) %></strong>.<% if (it.clampedCount) { %> <%= plural(it.clampedCount, 'day') %> past the end of the month, like the 31st, moved to the last day.<% } %> Wrong month? Cancel, then pick the right month when you upload again.</span></p>
+      <% } %>
+      <datalist id="importCategories"><% it.categoryOptions.forEach((name) => { %><option value="<%= name %>"></option><% }) %></datalist>
+      <% if (it.possible.length) { %>
+      <div class="import-options">
+        <label class="check-field"><input type="checkbox" name="includePossible" value="yes" data-import-toggle><span>Also import the <%= plural(it.possible.length, 'possible duplicate') %> (<%= it.currency(it.possibleTotal) %>)</span></label>
+      </div>
+      <% } %>
+      <% if (readyCount) { %>
+      <p class="import-hint"><%~ it.icon('edit') %>Click any date, description, category, or amount to change it. For categories, pick one of yours or type a new name.</p>
+      <div class="import-table-wrap">
+        <div class="cashflow-table import-table">
+          <div class="cashflow-table-head"><span>Date</span><span>Description</span><span>Category</span><span>Amount</span></div>
+          <% it.fresh.forEach((row, index) => { %><%~ includeFile('./partials/import-row', { ...it, row, index, prefix: 'f' }) %><% }) %>
+        </div>
+      </div>
+      <% } else { %>
+      <p class="empty">Every usable row in this file is already in FinPath<%= it.possible.length ? ' or looks like a duplicate' : '' %>.</p>
+      <% } %>
+    </form>
+
+    <% if (it.possible.length) { %>
+    <section class="panel import-section">
+      <div class="panel-head"><div><h2 class="icon-heading"><%~ it.icon('alert-warning') %>Possible duplicates</h2><p class="panel-description">Same date and amount as an expense you already saved, with different wording. Tick the box above to import them anyway.</p></div></div>
+      <div class="import-table-wrap">
+        <div class="cashflow-table import-table with-match">
+          <div class="cashflow-table-head"><span>Date</span><span>Description</span><span>Category</span><span>Amount</span><span>Already saved as</span></div>
+          <% it.possible.forEach((row, index) => { %><%~ includeFile('./partials/import-row', { ...it, row, index, prefix: 'p' }) %><% }) %>
+        </div>
+      </div>
+    </section>
+    <% } %>
+
+    <% if (it.skipped.length) { %>
+    <section class="panel import-section">
+      <div class="panel-head"><div><h2 class="icon-heading"><%~ it.icon('alert-info') %>Rows not used</h2><p class="panel-description">These rows stay out of the import. Fix them in your sheet and import it again if any of them should count.</p></div></div>
+      <ul class="import-skipped">
+        <% it.skipped.slice(0, 200).forEach((row) => { %>
+        <li><span class="row-number">Row <%= row.rowNumber %></span><strong><%= row.reason %></strong><small><%= row.text %></small></li>
+        <% }) %>
+      </ul>
+      <% if (it.skipped.length > 200) { %><p class="empty">And <%= it.skipped.length - 200 %> more.</p><% } %>
+    </section>
+    <% } %>
+
+    <% if (it.exact.length) { %>
+    <details class="panel import-section import-exact">
+      <summary><h2 class="icon-heading"><%~ it.icon('history') %>Already in FinPath (<%= it.exact.length %>)</h2><span class="panel-description">Same date, amount and description as a saved expense, so they are skipped.</span></summary>
+      <div class="import-table-wrap">
+        <div class="cashflow-table import-table">
+          <div class="cashflow-table-head"><span>Date</span><span>Description</span><span>Category</span><span>Amount</span></div>
+          <% it.exact.forEach((row) => { %>
+          <div class="cashflow-table-row">
+            <span data-label="Date"><%= it.dateLabel(row.date) %></span>
+            <strong data-label="Description"><%= row.description %></strong>
+            <span data-label="Category"><span class="category-chip"><%= row.category %></span></span>
+            <strong data-label="Amount"><%= it.currency(row.amountCents) %></strong>
+          </div>
+          <% }) %>
+        </div>
+      </div>
+    </details>
+    <% } %>
+  </main>
+  <div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content glass">
+      <div class="modal-header"><h2 id="confirmTitle" class="icon-heading"><%~ it.icon('check') %>Confirm change</h2><button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button></div>
+      <div class="modal-body"><p data-confirm-copy>Confirm this change?</p><div class="modal-actions"><button class="button ghost" type="button" data-bs-dismiss="modal"><%~ it.icon('close') %>Cancel</button><button class="button danger-fill" type="button" data-confirm-submit><%~ it.icon('check') %>Confirm</button></div></div>
+    </div></div>
+  </div>
+</body>
+</html>

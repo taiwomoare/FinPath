@@ -57,6 +57,10 @@
             <p>Create an OAuth web client in Google Cloud, then set <code>ALLOWED_EMAIL</code>, <code>GOOGLE_CLIENT_ID</code>, <code>GOOGLE_CLIENT_SECRET</code>, <code>SESSION_SECRET</code>, and <code>APP_BASE_URL</code> and run <code>npm start</code>. Only the one allowed account can sign in. The README walks through each variable.</p>
           </details>
           <details class="faq-item">
+            <summary>I already track spending in Excel. Do I have to retype it?</summary>
+            <p>No. Save the sheet as .xlsx or CSV and use <em>Import file</em> on <a class="text-link" href="/cashflow?month=<%= it.focusMonth %>#importSpendingModal">Cashflow</a>. It only needs three columns: Date, Description, Amount. The <a class="text-link" href="#faq-cashflow">Cashflow help</a> covers the details.</p>
+          </details>
+          <details class="faq-item">
             <summary>Can I start with an empty dashboard instead of the sample?</summary>
             <p>The sample is created only when the database is brand new. The quickest clean start is to delete or edit each sample item from its page. You can also point <code>DB_PATH</code> at a new file and clear the sample from there.</p>
           </details>
@@ -71,6 +75,7 @@
         <ol class="setup-steps">
           <li><strong>Start the month.</strong> When a new month begins, Focus shows a <em>New month setup</em> banner. Use it to save your opening cash balance and expected income.</li>
           <li><strong>Log pay when it lands.</strong> On payday, Cashflow asks you to capture the paycheck. One tap records it for that month.</li>
+          <li><strong>Bring in your spending.</strong> Add expenses as they happen with <em>Expense update</em>, or import the whole month at once from your Excel sheet or a bank export with <em>Import file</em>.</li>
           <li><strong>Mark bills paid.</strong> The Bills due this month on Focus lists what's coming up. Choose <em>Mark paid</em> as each bill clears, or <em>Undo paid</em> if you change your mind.</li>
           <li><strong>Record debt payments.</strong> On Debt, use <em>Record a payoff move</em> after each card payment. Payments update the balance, the trail, and your payoff date.</li>
           <li><strong>Refresh balances.</strong> When statements arrive, use <em>Update balances</em> to sweep every card at once, or <em>Update</em> on a single card.</li>
@@ -142,12 +147,72 @@
       <section class="tab-panel panel" role="tabpanel" id="faq-cashflow" aria-labelledby="faq-tab-cashflow" tabindex="0">
         <div class="tab-panel-intro">
           <h2>Cashflow: income and spending</h2>
-          <p>Log paychecks and expenses here. Every number on Focus that mentions income or spending comes from this page.</p>
+          <p>Log paychecks and expenses here, or import the spending you already track in Excel. Every number on Focus that mentions income or spending comes from this page.</p>
         </div>
         <div class="faq-list">
           <details class="faq-item" open>
             <summary>How do I record my salary?</summary>
             <p>Choose <em>Salary update</em>, enter the take-home amount and the date it landed. Paid twice a month? Log each paycheck on its own date.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Can I track spending from payday to payday instead of by calendar month?</summary>
+            <p>Yes. On Cashflow, choose <em>Tracking period</em>, pick <em>Pay cycle</em>, and enter the day your cycle usually starts, such as 23. Each cycle then runs from the 23rd to the 22nd of the next month and is named after the month it ends in, so "December" is Nov 23 to Dec 22. Income, spending, the charts, and the totals on Cashflow all follow your cycle. Focus and Debt stay on calendar months.</p>
+            <p>Payroll moves around because of holidays, weekends, or an early-pay bank. When that happens, open <em>Tracking period</em> while viewing that cycle and change its start and end dates. Only that cycle changes, and the next one starts the day after it ends, so nothing is counted twice or missed.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Can I import my spending from Excel or a CSV file?</summary>
+            <p>Yes. You don't need to retype anything you already track.</p>
+            <ol class="faq-steps">
+              <li>Open <a class="text-link" href="/cashflow?month=<%= it.focusMonth %>#importSpendingModal">Cashflow</a> and choose <em>Import file</em> in Spending history.</li>
+              <li>Pick your .xlsx or .csv file, or drop it on the upload box, then choose <em>Review import</em>.</li>
+              <li>Check the review screen. It lists what will be added, what's already saved, and any rows it couldn't read, with their row numbers. Fix any date, description, category, or amount right in the list.</li>
+              <li>Choose <em>Import</em>. Each expense lands in the month of its own date.</li>
+            </ol>
+            <p>Nothing is saved until you confirm on the review screen.</p>
+          </details>
+          <details class="faq-item">
+            <summary>How should my spreadsheet be laid out?</summary>
+            <p>Three columns, with these headings in the first row:</p>
+            <figure class="import-example faq-example">
+              <table>
+                <thead><tr><th scope="col">Date</th><th scope="col">Description</th><th scope="col">Amount</th></tr></thead>
+                <tbody>
+                  <tr><td>12/01/2026</td><td>Kroger groceries</td><td>84.12</td></tr>
+                  <tr><td>12/02/2026</td><td>Shell gas</td><td>41.30</td></tr>
+                  <tr><td>12/03/2026</td><td>Netflix</td><td>15.49</td></tr>
+                </tbody>
+              </table>
+            </figure>
+            <ul class="faq-bullets">
+              <li><strong>Date:</strong> 12/01/2026, 12/1/26, 2026-12-01, or Dec 1, 2026 all work. Real Excel date cells work too. Budget-style dates with no year, such as 1st Nov, or just a day, such as 27th, work as well. See the next question.</li>
+              <li><strong>Description:</strong> whatever you call the purchase. It's saved as the entry's note.</li>
+              <li><strong>Amount:</strong> 84.12, $1,204.50, and (12.00) are all fine. Keep one expense per row.</li>
+              <li>Columns can be in any order, and extra columns are ignored. Headings like Transaction Date, Merchant, Payee, or Debit are recognized too.</li>
+              <li>Only the first sheet of a workbook is read. Files can be up to 2 MB and 2,000 rows. Save older .xls files as .xlsx first.</li>
+            </ul>
+            <p>Not sure? Choose <em>Sample file</em> in the import window for a ready-made example to copy.</p>
+          </details>
+          <details class="faq-item">
+            <summary>My dates say "1st Nov" or just "27th". How does FinPath know the month?</summary>
+            <p>The import window has a month box: <em>Dates with no month or year belong to</em>. If the file name has a month and year, like "Nov 2026 Budget Tracker.xlsx", that month is filled in for you. Otherwise it starts at the month you're viewing. Change it before choosing <em>Review import</em> if it's wrong.</p>
+            <p>"27th" becomes the 27th of that month. "1st Nov" keeps November and takes the year, so a December in a January budget is read as last December. A day the month doesn't have, like the 31st in November, moves to the last day, November 30. The review screen tells you how many dates were filled in and which month was used. To fix them for good, type full dates such as 11/27/2026 in your sheet.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Can I import a file from my bank or card?</summary>
+            <p>Yes. Most banks and card issuers let you download transactions as CSV. Bank files usually show purchases as negative numbers. FinPath notices that and imports only the purchases. Payments, refunds, and deposits are left out and listed on the review screen so you can see why. If the file has a Category column, those categories are used.</p>
+          </details>
+          <details class="faq-item">
+            <summary>How are categories picked for imported expenses?</summary>
+            <p>A Category column in your file wins. Otherwise FinPath looks for a category you already use in the description, such as "Rent", then for common store names, such as Kroger for Groceries or Shell for Gas. Anything left is marked "Uncategorized".</p>
+            <p>You can change any of them on the review screen before importing. Click a row's category and pick one of your existing categories from the list, or type a new name to create it. Typing "groceries" when you already have "Groceries" files the row under your existing one. You can still rename any entry later with <em>Edit</em>.</p>
+          </details>
+          <details class="faq-item">
+            <summary>What if I import the same file twice?</summary>
+            <p>Rows with the same date, amount, and description as a saved expense are skipped automatically. Rows that only share a date and amount with something you typed in, such as a "Groceries" entry for the same $84.12, show as possible duplicates. They stay out unless you tick the box to include them.</p>
+          </details>
+          <details class="faq-item">
+            <summary>How do I undo an import?</summary>
+            <p>Right after an import, choose <em>Undo import</em> in the green message. Later, open <em>Import file</em> again: <em>Recent imports</em> lists your last five files, each with an <em>Undo</em> button. Undo removes only the expenses that came from that file.</p>
           </details>
           <details class="faq-item">
             <summary>How does the payday reminder work?</summary>
@@ -223,6 +288,10 @@
           <details class="faq-item">
             <summary>Does anything leave my machine?</summary>
             <p>Only the optional news and recall lookups, which send public search terms such as a vehicle make and model. Set <code>NEWS_DISABLED=1</code> to turn them off completely. Charts and fonts are served by your own server.</p>
+          </details>
+          <details class="faq-item">
+            <summary>Is my imported spreadsheet kept anywhere?</summary>
+            <p>No. The file is read in memory on your own server and then thrown away. Only the rows you confirm are saved, as ordinary spending entries. If you leave a review screen without importing, its rows are cleared within a day.</p>
           </details>
           <details class="faq-item">
             <summary>Is it safe to reach from my phone?</summary>

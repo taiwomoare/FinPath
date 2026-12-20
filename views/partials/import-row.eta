@@ -1,0 +1,14 @@
+<%
+  const row = it.row;
+  const key = `${it.prefix}.${it.index}`;
+  const formAttr = it.prefix === 'p' ? ' form="importConfirmForm"' : '';
+  const where = `row ${row.rowNumber}`;
+  const amountValue = (row.amountCents / 100).toFixed(2);
+%>
+<div class="cashflow-table-row import-row<%= it.invalidRows.includes(row.rowNumber) ? ' is-invalid' : '' %>" data-import-row>
+  <span data-label="Date"><input class="cell-input cell-date" type="date" name="date.<%= key %>" value="<%= row.date %>" min="1970-01-01" max="2100-12-31" required data-original="<%= row.date %>"<%~ formAttr %> aria-label="Date, <%= where %>"></span>
+  <span data-label="Description"><input class="cell-input cell-text" type="text" name="desc.<%= key %>" value="<%= row.description %>" maxlength="120" required autocomplete="off" data-original="<%= row.description %>"<%~ formAttr %> aria-label="Description, <%= where %>"></span>
+  <span data-label="Category"><input class="category-input" type="text" name="cat.<%= key %>" value="<%= row.category %>" maxlength="60" list="importCategories" autocomplete="off" required data-original="<%= row.category %>"<%~ formAttr %> aria-label="Category, <%= where %>"></span>
+  <span data-label="Amount"><input class="cell-input cell-amount" type="number" name="amt.<%= key %>" value="<%= amountValue %>" min="0.01" max="99999999.99" step="0.01" inputmode="decimal" required data-original="<%= amountValue %>" data-amount-input<%= it.prefix === 'f' ? ' data-ready-amount' : '' %><%~ formAttr %> aria-label="Amount, <%= where %>"></span>
+  <% if (it.prefix === 'p') { %><span data-label="Already saved as"><%= row.matched %></span><% } %>
+</div>

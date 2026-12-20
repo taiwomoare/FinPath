@@ -1522,3 +1522,260 @@ describe("FinPath application", () => {
     assert.ok(!app.locals.store.income().some((entry) => entry.id === income.id));
   });
 });
+
+describe("spreadsheet spending import", () => {
+  const file = [
+    "Date,Description,Amount",
+    "11/03/2031,Kroger groceries,84.12",
+    "11/04/2031,Pottery class,40.00",
+    "someday,Mystery charge,3.00",
+    "",
+  ].join("\r\n");
+
+  function upload(app, session, content, name = "spending.csv") {
+    return request(app).post("/cashflow/import").set("Cookie", session.cookie)
+      .field("_csrf", session.token)
+      .field("focusMonth", "2031-11")
+      .attach("file", Buffer.from(content), name);
+  }
+
+  it("offers the import on Cashflow with instructions and a sample file", async () => {
+    const { app } = newApp();
+    const page = await request(app).get("/cashflow?month=2031-11").expect(200);
+    assert.match(page.text, /data-bs-target="#importSpendingModal"/);
+    assert.match(page.text, /id="importSpendingModal"/);
+    assert.match(page.text, /enctype="multipart\/form-data"/);
+    assert.match(page.text, /Your sheet only needs these three columns/);
+    const sample = await request(app).get("/cashflow/import/sample.csv?month=2031-11").expect(200);
+    assert.match(sample.headers["content-type"], /text\/csv/);
+    assert.match(sample.headers["content-disposition"], /attachment/);
+    assert.match(sample.text, /^Date,Description,Amount\r\n11\/01\/2031,Kroger groceries,84\.12/);
+  });
+
+  it("uploads, reviews, imports with a fallback category, skips repeats, and undoes", async () => {
+    const { app } = newApp();
+    const store = app.locals.store;
+    const session = await formSession(app, "/cashflow?month=2031-11");
+
+    const uploaded = await upload(app, session, file).expect(302);
+    const reviewPath = uploaded.headers.location;
+    assert.match(reviewPath, /^\/cashflow\/import\/\d+\?month=2031-11$/);
+    assert.equal(store.spendingForMonth("2031-11").length, 0, "nothing is saved before review");
+
+    const review = await request(app).get(reviewPath).set("Cookie", session.cookie).expect(200);
+    assert.match(review.text, /Review your import/);
+    assert.match(review.text, /Kroger groceries/);
+    assert.match(review.text, /Pottery class/);
+    assert.match(review.text, /Row 4/);
+    assert.match(review.text, /isn&#39;t a date FinPath recognizes|isn't a date FinPath recognizes/);
+    assert.match(review.text, /Import 2 expenses/);
+    assert.match(review.text, /name="cat\.f\.0" value="Groceries"/);
+    assert.match(review.text, /name="cat\.f\.1" value="Uncategorized"/);
+
+    const id = reviewPath.match(/import\/(\d+)/)[1];
+    const confirmed = await request(app).post(`/cashflow/import/${id}/confirm`).set("Cookie", session.cookie).type("form")
+      .send({ _csrf: session.token, confirmed: "yes", focusMonth: "2031-11", "cat.f.0": "Groceries", "cat.f.1": "Hobbies" }).expect(302);
+    assert.equal(confirmed.headers.location, `/cashflow?month=2031-11&imported=${id}`);
+    const saved = store.spendingForMonth("2031-11");
+    assert.deepEqual(saved.map((entry) => [entry.entry_date, entry.category, entry.note, entry.amount_cents]).sort(), [
+      ["2031-11-03", "Groceries", "Kroger groceries", 8412],
+      ["2031-11-04", "Hobbies", "Pottery class", 4000],
+    ]);
+
+    const landing = await request(app).get(confirmed.headers.location).set("Cookie", session.cookie).expect(200);
+    assert.match(landing.text, /Imported <strong>2 expenses<\/strong>/);
+    assert.match(landing.text, /Undo import/);
+    assert.match(landing.text, /Recent imports/);
+
+    // The same file again: both rows are already saved, so nothing is ready.
+    const again = await upload(app, session, file).expect(302);
+    const second = await request(app).get(again.headers.location).set("Cookie", session.cookie).expect(200);
+    assert.match(second.text, /Already in FinPath \(2\)/);
+    assert.doesNotMatch(second.text, /Also import the/);
+    assert.match(second.text, /Nothing new to import/);
+    const secondId = again.headers.location.match(/import\/(\d+)/)[1];
+    await request(app).post(`/cashflow/import/${secondId}/cancel`).set("Cookie", session.cookie).type("form")
+      .send({ _csrf: session.token, focusMonth: "2031-11" }).expect(302)
+      .expect("Location", "/cashflow?month=2031-11&importCancelled=1");
+    await request(app).get(again.headers.location).set("Cookie", session.cookie).expect(302)
+      .expect("Location", /importError=expired/);
+
+    const undone = await request(app).post(`/cashflow/import/${id}/undo`).set("Cookie", session.cookie).type("form")
+      .send({ _csrf: session.token, confirmed: "yes", focusMonth: "2031-11" }).expect(302);
+    assert.equal(undone.headers.location, "/cashflow?month=2031-11&undone=2");
+    assert.equal(store.spendingForMonth("2031-11").length, 0);
+    const afterUndo = await request(app).get(undone.headers.location).set("Cookie", session.cookie).expect(200);
+    assert.match(afterUndo.text, /Import undone. Removed 2 expenses./);
+    await request(app).post(`/cashflow/import/${id}/undo`).set("Cookie", session.cookie).type("form")
+      .send({ _csrf: session.token, confirmed: "yes", focusMonth: "2031-11" }).expect(302)
+      .expect("Location", /importError=gone/);
+  });
+
+  it("fills in dates without a year from the month picked in the import window", async () => {
+    const { app } = newApp();
+    const session = await formSession(app, "/cashflow?month=2031-11");
+    const uploaded = await request(app).post("/cashflow/import").set("Cookie", session.cookie)
+      .field("_csrf", session.token).field("focusMonth", "2031-11").field("assumeMonth", "2031-02")
+      .attach("file", Buffer.from("Item/Category,Amount,Due Date\nHouse,1197.49,1st\nBarclays,100,31st\n"), "budget.csv").expect(302);
+    const review = await request(app).get(uploaded.headers.location).set("Cookie", session.cookie).expect(200);
+    assert.match(review.text, /2 dates were missing a year or month/);
+    assert.match(review.text, /February 2031/);
+    assert.match(review.text, /1 day past the end of the month/);
+    assert.match(review.text, /Feb 28, 2031/);
+    const page = await request(app).get("/cashflow?month=2031-11").expect(200);
+    assert.match(page.text, /name="assumeMonth" type="month" value="2031-11"/);
+  });
+
+  it("files rows under existing categories in their saved spelling, or creates new ones", async () => {
+    const { app } = newApp();
+    const store = app.locals.store;
+    store.addSpending({ label: "Eating Out", amountCents: 1000, date: "2031-10-01", note: "" });
+    const session = await formSession(app, "/cashflow?month=2031-11");
+    const uploaded = await upload(app, session, "Date,Description,Amount\n11/03/2031,Taco truck,12.00\n11/04/2031,Pho place,15.00\n11/05/2031,Kayak rental,40.00\n11/06/2031,Paddle,25.00\n").expect(302);
+    const id = uploaded.headers.location.match(/import\/(\d+)/)[1];
+    const review = await request(app).get(uploaded.headers.location).set("Cookie", session.cookie).expect(200);
+    assert.match(review.text, /<option value="Eating Out">/);
+    await request(app).post(`/cashflow/import/${id}/confirm`).set("Cookie", session.cookie).type("form").send({
+      _csrf: session.token, confirmed: "yes", focusMonth: "2031-11",
+      "cat.f.0": "eating out", "cat.f.1": "EATING OUT", "cat.f.2": "Water sports", "cat.f.3": "water Sports",
+    }).expect(302);
+    assert.deepEqual(store.spendingForMonth("2031-11").map((entry) => [entry.note, entry.category]).sort(), [
+      ["Kayak rental", "Water sports"],
+      ["Paddle", "Water sports"],
+      ["Pho place", "Eating Out"],
+      ["Taco truck", "Eating Out"],
+    ]);
+  });
+
+  it("saves edited dates, descriptions and amounts, and sends invalid edits back for review", async () => {
+    const { app } = newApp();
+    const store = app.locals.store;
+    const session = await formSession(app, "/cashflow?month=2031-11");
+    const uploaded = await upload(app, session, "Date,Description,Amount\n11/03/2031,KROGER #123,84.12\n11/04/2031,AMZN Mktp,40.00\n").expect(302);
+    const id = uploaded.headers.location.match(/import\/(\d+)/)[1];
+    const review = await request(app).get(uploaded.headers.location).set("Cookie", session.cookie).expect(200);
+    assert.match(review.text, /name="date\.f\.0" value="2031-11-03"/);
+    assert.match(review.text, /name="desc\.f\.0" value="KROGER #123"/);
+    assert.match(review.text, /name="amt\.f\.0" value="84\.12"/);
+
+    const send = (fields) => request(app).post(`/cashflow/import/${id}/confirm`).set("Cookie", session.cookie).type("form")
+      .send({ _csrf: session.token, confirmed: "yes", focusMonth: "2031-11", ...fields });
+    // Row 3 gets an empty description and a zero amount: nothing is saved, row 2's edits are kept.
+    const rejected = await send({ "desc.f.0": "Kroger weekly shop", "amt.f.0": "80.50", "desc.f.1": " ", "amt.f.1": "0" }).expect(302);
+    assert.equal(rejected.headers.location, `/cashflow/import/${id}?month=2031-11&invalid=3`);
+    assert.equal(store.spendingForMonth("2031-11").length, 0);
+    const again = await request(app).get(rejected.headers.location).set("Cookie", session.cookie).expect(200);
+    assert.match(again.text, /Row 3 needs a date, a description, and an amount above \$0/);
+    assert.match(again.text, /import-row is-invalid/);
+    assert.match(again.text, /name="desc\.f\.0" value="Kroger weekly shop"/);
+    assert.match(again.text, /name="desc\.f\.1" value=""/, "the field to fix is left as typed");
+    assert.match(again.text, /name="amt\.f\.1" value="0\.00"/);
+    assert.match(again.text, /name="amt\.f\.0" value="80\.50"/);
+
+    await send({ "date.f.0": "2031-11-05", "desc.f.0": "Kroger weekly shop", "amt.f.0": "80.50", "desc.f.1": "Amazon: printer ink", "amt.f.1": "39.99", "cat.f.1": "Office" })
+      .expect(302).expect("Location", `/cashflow?month=2031-11&imported=${id}`);
+    assert.deepEqual(store.spendingForMonth("2031-11").map((entry) => [entry.entry_date, entry.note, entry.category, entry.amount_cents]).sort(), [
+      ["2031-11-04", "Amazon: printer ink", "Office", 3999],
+      ["2031-11-05", "Kroger weekly shop", "Groceries", 8050],
+    ]);
+
+    // After import, entries are edited like any other expense, and the window says where they came from.
+    const page = await request(app).get("/cashflow?month=2031-11").set("Cookie", session.cookie).expect(200);
+    assert.match(page.text, /<span>Description<\/span>/);
+    assert.match(page.text, /Added by a spreadsheet import/);
+    const entry = store.spendingForMonth("2031-11").find((item) => item.note === "Kroger weekly shop");
+    await request(app).post(`/cashflow/spending/${entry.id}/update`).set("Cookie", session.cookie).type("form").send({
+      _csrf: session.token, confirmed: "yes", focusMonth: "2031-11", label: "Groceries", amount: "81.00", entryDate: "2031-11-06", note: "Kroger, corrected",
+    }).expect(302);
+    const updated = store.spendingForMonth("2031-11").find((item) => item.id === entry.id);
+    assert.deepEqual([updated.entry_date, updated.note, updated.amount_cents, updated.import_id], ["2031-11-06", "Kroger, corrected", 8100, Number(id)]);
+  });
+
+  it("imports possible duplicates only when asked", async () => {
+    const { app } = newApp();
+    const store = app.locals.store;
+    store.addSpending({ label: "Groceries", amountCents: 8412, date: "2031-11-03", note: "" });
+    const session = await formSession(app, "/cashflow?month=2031-11");
+    const uploaded = await upload(app, session, "Date,Description,Amount\n11/03/2031,KROGER #44,84.12\n").expect(302);
+    const id = uploaded.headers.location.match(/import\/(\d+)/)[1];
+    const review = await request(app).get(uploaded.headers.location).set("Cookie", session.cookie).expect(200);
+    assert.match(review.text, /Also import the 1 possible duplicate/);
+    await request(app).post(`/cashflow/import/${id}/confirm`).set("Cookie", session.cookie).type("form")
+      .send({ _csrf: session.token, confirmed: "yes", focusMonth: "2031-11", includePossible: "yes", "cat.p.0": "Food shop" }).expect(302);
+    assert.equal(store.spendingForMonth("2031-11").length, 2);
+    assert.ok(store.spendingForMonth("2031-11").some((entry) => entry.note === "KROGER #44" && entry.category === "Food shop"));
+  });
+
+  it("rejects uploads without a token or with files it can't read", async () => {
+    const { app } = newApp();
+    const session = await formSession(app, "/cashflow?month=2031-11");
+    await request(app).post("/cashflow/import").set("Cookie", session.cookie)
+      .attach("file", Buffer.from(file), "spending.csv").expect(403);
+    await upload(app, session, "binary", "old.xls").expect(302).expect("Location", "/cashflow?month=2031-11&importError=type");
+    await upload(app, session, "Name,Color\nA,blue\n").expect(302).expect("Location", /importError=columns/);
+    await upload(app, session, "x".repeat(2 * 1024 * 1024 + 10)).expect(302).expect("Location", /importError=size/);
+    await request(app).post("/cashflow/import").set("Cookie", session.cookie).field("_csrf", session.token)
+      .field("focusMonth", "2031-11").expect(302).expect("Location", /importError=missing/);
+    const page = await request(app).get("/cashflow?month=2031-11&importError=columns").expect(200);
+    assert.match(page.text, /couldn&#39;t find Date, Description and Amount columns|couldn't find Date, Description and Amount columns/);
+    await request(app).post("/cashflow/import/999/confirm").set("Cookie", session.cookie).type("form")
+      .send({ _csrf: session.token, confirmed: "yes", focusMonth: "2031-11" }).expect(302).expect("Location", /importError=expired/);
+  });
+});
+
+describe("cashflow pay-cycle tracking", () => {
+  function savePeriod(app, session, fields) {
+    return request(app).post("/cashflow/settings/period").set("Cookie", session.cookie).type("form")
+      .send({ _csrf: session.token, focusMonth: "2031-12", ...fields });
+  }
+
+  it("shows a pay cycle named after the month it ends in, and lets one cycle's dates move", async () => {
+    const { app } = newApp();
+    const store = app.locals.store;
+    store.addSpending({ label: "Groceries", amountCents: 1111, date: "2031-11-22", note: "Last day of the November cycle" });
+    store.addSpending({ label: "Groceries", amountCents: 2222, date: "2031-11-23", note: "First day of the December cycle" });
+    store.addSpending({ label: "Gas", amountCents: 3333, date: "2031-12-22", note: "Last day of the December cycle" });
+    const session = await formSession(app, "/cashflow?month=2031-12");
+
+    const calendar = await request(app).get("/cashflow?month=2031-12").expect(200);
+    assert.doesNotMatch(calendar.text, /Pay cycle:/);
+    assert.match(calendar.text, /id="periodModal"/);
+
+    await savePeriod(app, session, { mode: "cycle", cycleDay: "23" }).expect(302).expect("Location", "/cashflow?month=2031-12&periodSaved=1");
+    const december = await request(app).get("/cashflow?month=2031-12").expect(200);
+    assert.match(december.text, /Pay cycle: Nov 23 – Dec 22, 2031/);
+    assert.match(december.text, /First day of the December cycle/);
+    assert.match(december.text, /Last day of the December cycle/);
+    assert.doesNotMatch(december.text, /Last day of the November cycle/);
+    assert.match(december.text, /name="cycleStart" type="date" value="2031-11-23"/);
+
+    // Payroll came two days early: move December's cycle; November now ends on the 20th.
+    await savePeriod(app, session, { mode: "cycle", cycleDay: "23", cycleStart: "2031-11-21", cycleEnd: "2031-12-20" })
+      .expect(302).expect("Location", "/cashflow?month=2031-12&periodSaved=1");
+    const moved = await request(app).get("/cashflow?month=2031-12").expect(200);
+    assert.match(moved.text, /Pay cycle: Nov 21 – Dec 20, 2031/);
+    assert.match(moved.text, /Last day of the November cycle/, "Nov 22 now belongs to December");
+    assert.doesNotMatch(moved.text, /Last day of the December cycle/, "Dec 22 moved to January");
+    const november = await request(app).get("/cashflow?month=2031-11").expect(200);
+    assert.match(november.text, /Pay cycle: Oct 23 – Nov 20, 2031/);
+    const january = await request(app).get("/cashflow?month=2032-01").expect(200);
+    assert.match(january.text, /Pay cycle: Dec 21 – Jan 22, 2032/);
+    assert.match(january.text, /Last day of the December cycle/);
+
+    // Saving an expense lands on the cycle that holds its date.
+    await request(app).post("/cashflow/spending").set("Cookie", session.cookie).type("form").send({
+      _csrf: session.token, confirmed: "yes", focusMonth: "2031-12", label: "Dining", amount: "20.00", entryDate: "2031-12-21", note: "",
+    }).expect(302).expect("Location", "/cashflow?month=2032-01&saved=1");
+
+    // Impossible ranges are refused.
+    await savePeriod(app, session, { mode: "cycle", cycleDay: "23", cycleStart: "2031-12-10", cycleEnd: "2031-12-12" })
+      .expect(302).expect("Location", "/cashflow?month=2031-12&error=period");
+
+    // Back to calendar months.
+    await savePeriod(app, session, { mode: "calendar" }).expect(302);
+    const back = await request(app).get("/cashflow?month=2031-12").expect(200);
+    assert.doesNotMatch(back.text, /Pay cycle:/);
+    assert.match(back.text, /Last day of the December cycle/);
+    assert.doesNotMatch(back.text, /First day of the December cycle/);
+  });
+});

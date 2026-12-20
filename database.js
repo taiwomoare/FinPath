@@ -392,6 +392,26 @@ export function openStore(filename, { seedDate = new Date() } = {}) {
     }
   }
 
+  // Spreadsheet imports: rows wait here as "pending" until confirmed, then the record stays for undo.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS spending_imports (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      file_name TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'imported', 'undone')),
+      payload TEXT NOT NULL DEFAULT '{}',
+      entry_count INTEGER NOT NULL DEFAULT 0,
+      total_cents INTEGER NOT NULL DEFAULT 0,
+      first_date TEXT NOT NULL DEFAULT '',
+      last_date TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      imported_at TEXT NOT NULL DEFAULT ''
+    );
+  `);
+  if (!columnExists(db, "spending_entries", "import_id")) {
+    db.exec("ALTER TABLE spending_entries ADD COLUMN import_id INTEGER");
+  }
+  db.prepare("DELETE FROM spending_imports WHERE status = 'pending' AND created_at < datetime('now', '-1 day')").run();
+
   const count = db.prepare("SELECT COUNT(*) AS count FROM debt_accounts").get().count;
   if (count === 0) {
     db.exec("BEGIN");
@@ -641,6 +661,25 @@ export function openStore(filename, { seedDate = new Date() } = {}) {
     income() {
       return db.prepare("SELECT * FROM income_entries ORDER BY entry_date DESC, id DESC").all().map(toObject);
     },
+    // Inclusive date ranges, for pay-cycle tracking on Cashflow.
+    incomeBetween(start, end) {
+      return db.prepare(`
+        SELECT * FROM income_entries WHERE entry_date >= ? AND entry_date <= ? ORDER BY entry_date DESC, id DESC
+      `).all(start, end).map(toObject);
+    },
+    spendingBetween(start, end) {
+      return db.prepare(`
+        SELECT * FROM spending_entries WHERE entry_date >= ? AND entry_date <= ? ORDER BY entry_date DESC, id DESC
+      `).all(start, end).map(toObject);
+    },
+    debtActivityBetween(start, end) {
+      return db.prepare(`
+        SELECT a.*, d.name AS account_name
+        FROM debt_activity a JOIN debt_accounts d ON d.id = a.account_id
+        WHERE a.activity_date >= ? AND a.activity_date <= ?
+        ORDER BY a.activity_date DESC, a.id DESC
+      `).all(start, end).map(toObject);
+    },
     incomeForMonth(monthKey) {
       return db.prepare(`
         SELECT * FROM income_entries
@@ -683,6 +722,74 @@ export function openStore(filename, { seedDate = new Date() } = {}) {
     },
     deleteSpending(id) {
       return db.prepare("DELETE FROM spending_entries WHERE id = ?").run(id).changes > 0;
+    },
+    createSpendingImport(fileName, payload) {
+      db.prepare("DELETE FROM spending_imports WHERE status = 'pending' AND created_at < datetime('now', '-1 day')").run();
+      const result = db.prepare("INSERT INTO spending_imports (file_name, payload) VALUES (?, ?)").run(fileName, JSON.stringify(payload));
+      return Number(result.lastInsertRowid);
+    },
+    spendingImport(id) {
+      const row = toObject(db.prepare("SELECT * FROM spending_imports WHERE id = ?").get(id));
+      if (!row) return null;
+      let payload = {};
+      try {
+        payload = JSON.parse(row.payload);
+      } catch {
+        payload = {};
+      }
+      return { ...row, payload };
+    },
+    commitSpendingImport(id, rows) {
+      const record = db.prepare("SELECT status FROM spending_imports WHERE id = ?").get(id);
+      if (!record || record.status !== "pending") return false;
+      const insert = db.prepare(
+        "INSERT INTO spending_entries (category, amount_cents, entry_date, note, import_id) VALUES (?, ?, ?, ?, ?)",
+      );
+      const dates = rows.map((row) => row.date).sort();
+      db.exec("BEGIN");
+      try {
+        for (const row of rows) insert.run(row.category, row.amountCents, row.date, row.description, id);
+        db.prepare(`
+          UPDATE spending_imports
+          SET status = 'imported', payload = '{}', entry_count = ?, total_cents = ?, first_date = ?, last_date = ?, imported_at = CURRENT_TIMESTAMP
+          WHERE id = ?
+        `).run(rows.length, rows.reduce((sum, row) => sum + row.amountCents, 0), dates[0] || "", dates.at(-1) || "", id);
+        db.exec("COMMIT");
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
+      return true;
+    },
+    updateSpendingImportPayload(id, payload) {
+      return db.prepare("UPDATE spending_imports SET payload = ? WHERE id = ? AND status = 'pending'").run(JSON.stringify(payload), id).changes > 0;
+    },
+    discardSpendingImport(id) {
+      return db.prepare("DELETE FROM spending_imports WHERE id = ? AND status = 'pending'").run(id).changes > 0;
+    },
+    undoSpendingImport(id) {
+      const record = db.prepare("SELECT status FROM spending_imports WHERE id = ?").get(id);
+      if (!record || record.status !== "imported") return null;
+      db.exec("BEGIN");
+      try {
+        const removed = db.prepare("DELETE FROM spending_entries WHERE import_id = ?").run(id).changes;
+        db.prepare("UPDATE spending_imports SET status = 'undone' WHERE id = ?").run(id);
+        db.exec("COMMIT");
+        return Number(removed);
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
+    },
+    recentSpendingImports(limit = 5) {
+      return db.prepare(`
+        SELECT id, file_name, entry_count, total_cents, first_date, last_date, imported_at,
+          (SELECT COUNT(*) FROM spending_entries WHERE import_id = spending_imports.id) AS remaining
+        FROM spending_imports
+        WHERE status = 'imported'
+        ORDER BY id DESC
+        LIMIT ?
+      `).all(limit).map(toObject);
     },
     bills() {
       return db.prepare("SELECT * FROM monthly_bills ORDER BY due_day ASC, name ASC").all().map(toObject);

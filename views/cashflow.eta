@@ -12,11 +12,20 @@
   <%~ includeFile('./partials/header', it) %>
   <main class="page">
     <section class="page-title">
-      <div><p class="eyebrow"><%~ it.icon('cashflow') %>Cashflow / <%= it.focusMonthLabel %></p><h1>Income and spending</h1><p class="lead">Track salary changes and expenses to see what can accelerate your payoff plan.</p></div>
-      <div class="row-actions"><%~ includeFile('./partials/component-settings', it) %><button class="pill-action" type="button" data-bs-toggle="modal" data-bs-target="#incomeSetupModal"><%~ it.icon('calendar') %> Update income date</button></div>
+      <div><p class="eyebrow"><%~ it.icon('cashflow') %>Cashflow / <%= it.focusMonthLabel %></p><h1>Income and spending</h1><p class="lead"><% if (it.periodEnabled) { %><span class="period-chip"><%~ it.icon('calendar') %>Pay cycle: <%= it.periodLabel %>, <%= it.period.end.slice(0, 4) %></span> <% } %>Track salary changes and expenses to see what can accelerate your payoff plan.</p></div>
+      <div class="row-actions"><%~ includeFile('./partials/component-settings', it) %><button class="pill-action" type="button" data-bs-toggle="modal" data-bs-target="#periodModal"><%~ it.icon('timeline') %> Tracking period</button><button class="pill-action" type="button" data-bs-toggle="modal" data-bs-target="#incomeSetupModal"><%~ it.icon('calendar') %> Update income date</button></div>
     </section>
     <% if (it.message) { %><p class="notice success" role="status"><%= it.message %></p><% } %>
     <% if (it.error) { %><p class="notice error" role="alert"><%= it.error %></p><% } %>
+    <% if (it.importedBatch) { const batch = it.importedBatch; %>
+    <div class="notice success import-notice" role="status">
+      <p><%~ it.icon('check') %><span>Imported <strong><%= batch.entry_count %> <%= batch.entry_count === 1 ? 'expense' : 'expenses' %></strong> (<%= it.currency(batch.total_cents) %>) from <%= batch.file_name %><% if (batch.first_date && batch.first_date.slice(0, 7) !== batch.last_date.slice(0, 7)) { %>, <%= it.dateLabel(batch.first_date) %> to <%= it.dateLabel(batch.last_date) %><% } %>.</span></p>
+      <form action="/cashflow/import/<%= batch.id %>/undo" method="post" data-confirm-message="Remove the <%= batch.entry_count %> <%= batch.entry_count === 1 ? 'expense' : 'expenses' %> added from <%= batch.file_name %>?">
+        <input type="hidden" name="_csrf" value="<%= it.csrf %>"><input type="hidden" name="confirmed" value=""><input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+        <button class="mini-button" type="submit"><%~ it.icon('undo') %>Undo import</button>
+      </form>
+    </div>
+    <% } %>
     <% if (it.componentSettings.show('kpis')) { %>
     <section class="stat-grid compact-stats feature-first">
       <article class="stat green"><p><%~ it.icon('income') %>Monthly income entries</p><strong><%= it.currency(it.monthlyIncome) %></strong></article>
@@ -36,10 +45,11 @@
       <% if (it.componentSettings.show('spending')) { %>
       <article class="panel spending-history-panel">
         <div class="panel-head">
-          <div><h2 class="icon-heading"><%~ it.icon('history') %>Spending history</h2><p class="panel-description">Detailed captures for <%= it.focusMonthLabel %>.</p></div>
+          <div><h2 class="icon-heading"><%~ it.icon('history') %>Spending history</h2><p class="panel-description">Detailed captures for <%= it.focusMonthLabel %><%= it.periodEnabled ? ` (${it.periodLabel})` : '' %>.</p></div>
           <div class="row-actions">
             <button class="mini-button success" type="button" data-bs-toggle="modal" data-bs-target="#addIncomeModal"><%~ it.icon('income') %>Salary update</button>
             <button class="mini-button primary" type="button" data-bs-toggle="modal" data-bs-target="#addSpendingInline"><%~ it.icon('spending') %>Expense update</button>
+            <button class="mini-button" type="button" data-bs-toggle="modal" data-bs-target="#importSpendingModal"><%~ it.icon('upload') %>Import file</button>
           </div>
         </div>
         <% if (it.spendingTrend && it.spendingTrend.rows.length) { %>
@@ -57,17 +67,17 @@
           </div>
         <% } %>
         <div class="cashflow-table spending-table">
-          <div class="cashflow-table-head"><span>Date</span><span>Category</span><span>Note</span><span>Amount</span><span></span></div>
+          <div class="cashflow-table-head"><span>Date</span><span>Category</span><span>Description</span><span>Amount</span><span></span></div>
           <% it.spending.forEach((entry) => { %>
             <div class="cashflow-table-row">
               <span data-label="Date"><%= it.dateLabel(entry.entry_date) %></span>
               <strong data-label="Category"><%= entry.category %></strong>
-              <span data-label="Note"><%= entry.note || 'Captured spending' %></span>
+              <span data-label="Description"><%= entry.note || 'Captured spending' %></span>
               <strong data-label="Amount"><%= it.currency(entry.amount_cents) %></strong>
               <button class="mini-button" type="button" data-bs-toggle="modal" data-bs-target="#spending<%= entry.id %>"><%~ it.icon('edit') %>Edit</button>
             </div>
           <% }) %>
-          <% if (!it.spending.length) { %><p class="empty">No spending captures yet for this month.</p><% } %>
+          <% if (!it.spending.length) { %><p class="empty">No spending captures yet for this month. Add one with <em>Expense update</em>, or bring in a spreadsheet with <em>Import file</em>.</p><% } %>
         </div>
       </article>
       <% } %>
@@ -135,7 +145,7 @@
         <input type="hidden" name="confirmed" value="">
         <label class="field">Category<input name="label" type="text" maxlength="60" placeholder="Utilities or groceries" required></label>
         <div class="field-pair"><label class="field">Amount<input name="amount" type="number" min="0.01" max="100000000" step="0.01" required></label><label class="field">Date<input name="entryDate" type="date" value="<%= it.today %>" required></label></div>
-        <label class="field">Note<input name="note" type="text" maxlength="120" placeholder="Monthly plan"></label>
+        <label class="field">Description<input name="note" type="text" maxlength="120" placeholder="Kroger groceries"></label>
         <div class="modal-actions"><button class="button ghost" type="button" data-bs-dismiss="modal"><%~ it.icon('close') %>Cancel</button><button class="button secondary" type="submit"><%~ it.icon('save') %>Save spending</button></div>
       </form>
     </div></div>
@@ -165,7 +175,8 @@
           <input type="hidden" name="_csrf" value="<%= it.csrf %>"><input type="hidden" name="confirmed" value="">
           <label class="field">Category<input name="label" type="text" maxlength="60" value="<%= entry.category %>" required></label>
           <div class="field-pair"><label class="field">Amount<input name="amount" type="number" min="0.01" max="100000000" step="0.01" value="<%= (entry.amount_cents / 100).toFixed(2) %>" required></label><label class="field">Date<input name="entryDate" type="date" value="<%= entry.entry_date %>" required></label></div>
-          <label class="field">Note<input name="note" type="text" maxlength="120" value="<%= entry.note %>"></label>
+          <label class="field">Description<input name="note" type="text" maxlength="120" value="<%= entry.note %>"></label>
+          <% if (entry.import_id) { %><p class="field-hint"><%~ it.icon('sheet') %>Added by a spreadsheet import. Changes here only affect this entry.</p><% } %>
           <div class="modal-actions"><button class="button ghost" type="button" data-bs-dismiss="modal"><%~ it.icon('close') %>Cancel</button><button class="button" type="submit"><%~ it.icon('save') %>Update</button></div>
         </form>
         <form class="modal-delete" action="/cashflow/spending/<%= entry.id %>/delete" method="post" data-confirm-message="Delete this spending entry?"><input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
@@ -213,6 +224,98 @@
       </div></div>
     </div>
   <% } %>
+  <div class="modal fade" id="periodModal" tabindex="-1" aria-labelledby="periodTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content glass">
+      <div class="modal-header"><h2 id="periodTitle" class="icon-heading"><%~ it.icon('timeline') %>Tracking period</h2><button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button></div>
+      <form class="modal-body form-grid period-form" action="/cashflow/settings/period" method="post">
+        <input type="hidden" name="_csrf" value="<%= it.csrf %>">
+        <input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+        <p class="panel-description">Choose what a month means on Cashflow. Focus and Debt always use calendar months.</p>
+        <fieldset class="choice-list">
+          <legend class="visually-hidden">Track Cashflow by</legend>
+          <label class="choice"><input type="radio" name="mode" value="calendar"<%= it.periodEnabled ? '' : ' checked' %>><span><strong>Calendar month</strong><small>December runs Dec 1 to Dec 31.</small></span></label>
+          <label class="choice"><input type="radio" name="mode" value="cycle"<%= it.periodEnabled ? ' checked' : '' %> data-period-cycle><span><strong>Pay cycle</strong><small>Each cycle runs from your start day to the day before the next one, and is named after the month it ends in.</small></span></label>
+        </fieldset>
+        <div class="period-cycle-fields" data-period-fields>
+          <label class="field">Cycles usually start on day<input name="cycleDay" type="number" min="2" max="31" step="1" value="<%= it.periodEnabled ? it.periodStartDay : it.cycleDaySuggestion %>" required></label>
+          <% if (it.periodEnabled) { %>
+          <fieldset class="period-range">
+            <legend><%= it.focusMonthLabel %> cycle</legend>
+            <div class="field-pair">
+              <label class="field">Starts<input name="cycleStart" type="date" value="<%= it.period.start %>" required></label>
+              <label class="field">Ends<input name="cycleEnd" type="date" value="<%= it.period.end %>" required></label>
+            </div>
+            <p class="field-note">Paid early or late this month? Change these dates for this cycle only. The next cycle starts the day after this one ends.<% if (it.period.adjusted) { %> These dates were adjusted. To go back to the usual dates, set the start to day <%= it.periodStartDay %>.<% } %></p>
+          </fieldset>
+          <% } else { %>
+          <p class="field-note">After you save, you can adjust any single cycle's start and end dates here.</p>
+          <% } %>
+        </div>
+        <div class="modal-actions"><button class="button ghost" type="button" data-bs-dismiss="modal"><%~ it.icon('close') %>Cancel</button><button class="button" type="submit"><%~ it.icon('save') %>Save</button></div>
+      </form>
+    </div></div>
+  </div>
+  <div class="modal fade" id="importSpendingModal" tabindex="-1" aria-labelledby="importSpendingTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg"><div class="modal-content glass">
+      <div class="modal-header"><h2 id="importSpendingTitle" class="icon-heading"><%~ it.icon('sheet') %>Import spending from Excel or CSV</h2><button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button></div>
+      <form class="modal-body form-grid import-form" action="/cashflow/import" method="post" enctype="multipart/form-data">
+        <input type="hidden" name="_csrf" value="<%= it.csrf %>">
+        <input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+        <p class="panel-description">Already tracking spending in a spreadsheet? Bring it in. You'll check every row on a review screen before anything is saved.</p>
+        <div class="import-guide">
+          <figure class="import-example">
+            <figcaption>Your sheet only needs these three columns</figcaption>
+            <table>
+              <thead><tr><th scope="col">Date</th><th scope="col">Description</th><th scope="col">Amount</th></tr></thead>
+              <tbody>
+                <tr><td>12/01/2026</td><td>Kroger groceries</td><td>84.12</td></tr>
+                <tr><td>12/02/2026</td><td>Shell gas</td><td>41.30</td></tr>
+                <tr><td>12/03/2026</td><td>Netflix</td><td>15.49</td></tr>
+              </tbody>
+            </table>
+          </figure>
+          <ul class="import-rules">
+            <li><strong>Headings in the first row.</strong> Date, Description, Amount. Extra columns are ignored.</li>
+            <li><strong>Any common format.</strong> Dates like 12/01/2026, 2026-12-01, 1st Nov, or just 27th. Amounts like 84.12 or $1,204.50.</li>
+            <li><strong>Bank exports work too.</strong> If purchases show as negative numbers, refunds and payments are left out.</li>
+            <li><strong>Categories are suggested.</strong> A Category column is used when there is one. Change any of them on the review screen, using your existing categories or new ones.</li>
+          </ul>
+        </div>
+        <label class="dropzone">
+          <input type="file" name="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required data-file-input>
+          <span class="dropzone-icon"><%~ it.icon('upload') %></span>
+          <strong data-file-name>Choose a .csv or .xlsx file</strong>
+          <small>or drop it here. Up to 2 MB and 2,000 rows. Only the first sheet is read.</small>
+        </label>
+        <label class="field import-month">Dates with no month or year, like "1st Nov" or "27th", belong to
+          <input name="assumeMonth" type="month" value="<%= it.focusMonth %>" required data-assume-month>
+          <small>Filled in from the file name when it has one, such as "Nov 2026 Budget".</small>
+        </label>
+        <div class="modal-actions import-actions">
+          <a class="button ghost" href="/cashflow/import/sample.csv?month=<%= it.focusMonth %>" download><%~ it.icon('download') %>Sample file</a>
+          <span class="spacer"></span>
+          <button class="button ghost" type="button" data-bs-dismiss="modal"><%~ it.icon('close') %>Cancel</button>
+          <button class="button" type="submit"><%~ it.icon('search') %>Review import</button>
+        </div>
+      </form>
+      <% if (it.recentImports && it.recentImports.length) { %>
+      <div class="modal-body import-history">
+        <h3>Recent imports</h3>
+        <ul>
+          <% it.recentImports.forEach((batch) => { %>
+          <li>
+            <span><strong><%= batch.file_name %></strong><small><%= batch.remaining %> of <%= batch.entry_count %> <%= batch.entry_count === 1 ? 'expense' : 'expenses' %> / <%= it.currency(batch.total_cents) %><% if (batch.first_date) { %> / <%= it.dateLabel(batch.first_date) %><% if (batch.last_date !== batch.first_date) { %> to <%= it.dateLabel(batch.last_date) %><% } %><% } %></small></span>
+            <form action="/cashflow/import/<%= batch.id %>/undo" method="post" data-confirm-message="Remove the <%= batch.remaining %> <%= batch.remaining === 1 ? 'expense' : 'expenses' %> still saved from <%= batch.file_name %>?">
+              <input type="hidden" name="_csrf" value="<%= it.csrf %>"><input type="hidden" name="confirmed" value=""><input type="hidden" name="focusMonth" value="<%= it.focusMonth %>">
+              <button class="mini-button danger" type="submit"><%~ it.icon('undo') %>Undo</button>
+            </form>
+          </li>
+          <% }) %>
+        </ul>
+      </div>
+      <% } %>
+    </div></div>
+  </div>
   <div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-sm"><div class="modal-content glass">
       <div class="modal-header"><h2 id="confirmTitle" class="icon-heading"><%~ it.icon('check') %>Confirm change</h2><button class="close-button" type="button" data-bs-dismiss="modal" aria-label="Close"><%~ it.icon('close') %></button></div>

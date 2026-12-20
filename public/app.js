@@ -547,6 +547,71 @@
     });
   }
 
+  // "Nov 2026 Budget Tracker.xlsx" -> "2026-11". Mirrors monthFromText in spending-import.js.
+  function monthFromName(name) {
+    const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+    let match = /(?:^|[^a-z])(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?![a-z])[\s_.,'-]*((?:19|20)\d{2})(?!\d)/i.exec(name);
+    if (match) return match[2] + "-" + String(months.indexOf(match[1].slice(0, 3).toLowerCase()) + 1).padStart(2, "0");
+    match = /(?:^|\D)((?:19|20)\d{2})[-_. ](0[1-9]|1[0-2])(?!\d)/.exec(name);
+    return match ? match[1] + "-" + match[2] : null;
+  }
+
+  // Spreadsheet import: show the chosen file, highlight while dragging, keep the import count in step.
+  document.querySelectorAll("[data-file-input]").forEach(function (input) {
+    const zone = input.closest(".dropzone");
+    const label = zone ? zone.querySelector("[data-file-name]") : null;
+    const original = label ? label.textContent : "";
+    const form = input.closest("form");
+    const monthField = form ? form.querySelector("[data-assume-month]") : null;
+    input.addEventListener("change", function () {
+      const file = input.files && input.files[0];
+      if (label) label.textContent = file ? file.name : original;
+      const named = file ? monthFromName(file.name) : null;
+      if (monthField && named) monthField.value = named;
+      if (zone) zone.classList.toggle("has-file", Boolean(file));
+    });
+    if (!zone) return;
+    ["dragenter", "dragover"].forEach(function (type) {
+      zone.addEventListener(type, function () { zone.classList.add("is-dragging"); });
+    });
+    ["dragleave", "drop"].forEach(function (type) {
+      zone.addEventListener(type, function () { zone.classList.remove("is-dragging"); });
+    });
+  });
+  document.querySelectorAll("[data-import-toggle]").forEach(function (toggle) {
+    const button = document.querySelector("[data-import-submit]");
+    const label = button ? button.querySelector("[data-import-label]") : null;
+    if (!button || !label) return;
+    function update() {
+      const count = Number(button.dataset.ready || 0) + (toggle.checked ? Number(button.dataset.possible || 0) : 0);
+      label.textContent = count ? "Import " + count + (count === 1 ? " expense" : " expenses") : "Nothing new to import";
+      button.disabled = count === 0;
+    }
+    toggle.addEventListener("change", update);
+    update();
+  });
+
+  // Import review: highlight edited cells and keep the "Ready to import" total current.
+  const readyTotal = document.querySelector("[data-ready-total]");
+  const readyMoney = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+  document.querySelectorAll("[data-import-row] [data-original]").forEach(function (input) {
+    input.addEventListener("input", function () {
+      input.classList.toggle("is-edited", input.value !== input.dataset.original);
+      const line = input.closest("[data-import-row]");
+      if (line && input.checkValidity()) {
+        const stillInvalid = Array.from(line.querySelectorAll("input")).some(function (field) { return !field.checkValidity(); });
+        if (!stillInvalid) line.classList.remove("is-invalid");
+      }
+      if (readyTotal && input.hasAttribute("data-ready-amount")) {
+        const total = Array.from(document.querySelectorAll("[data-ready-amount]")).reduce(function (sum, field) {
+          const cents = Math.round(Number(field.value) * 100);
+          return sum + (Number.isFinite(cents) && cents > 0 ? cents : 0);
+        }, 0);
+        readyTotal.textContent = readyMoney.format(total / 100);
+      }
+    });
+  });
+
   // Tabs (FAQ): roving tabindex, arrow/Home/End keys, and #panel-id deep links.
   document.querySelectorAll("[data-tabs]").forEach(function (container) {
     const tabs = Array.from(container.querySelectorAll("[role='tab']"));
@@ -577,5 +642,12 @@
     });
     const fromHash = tabs.find(function (tab) { return "#" + tab.getAttribute("aria-controls") === window.location.hash; });
     select(fromHash || tabs.find(function (tab) { return tab.getAttribute("aria-selected") === "true"; }) || tabs[0], false);
+    // In-page links such as href="#faq-cashflow" switch tabs too.
+    window.addEventListener("hashchange", function () {
+      const target = tabs.find(function (tab) { return "#" + tab.getAttribute("aria-controls") === window.location.hash; });
+      if (!target) return;
+      select(target, false);
+      container.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+    });
   });
 }());

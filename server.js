@@ -1,4 +1,5 @@
 import express from "express";
+import multer from "multer";
 import { renderFile } from "eta";
 import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -8,6 +9,8 @@ import { openStore } from "./database.js";
 import { createGoogleAuthentication } from "./auth.js";
 import { issueCsrf, requireCsrf, securityHeaders } from "./security.js";
 import { createNewsService } from "./news.js";
+import { createPeriods, cycleOverrides, periodConfig, rangeLabel } from "./periods.js";
+import { IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, ImportError, UNCATEGORIZED, matchExisting, monthFromText, readSpendingFile, sampleCsv } from "./spending-import.js";
 import { addMonths, amortize, comparePayoff } from "./public/payoff.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -135,6 +138,19 @@ function mileage(value, { allowZero = true } = {}) {
   return Number.isInteger(parsed) && parsed >= (allowZero ? 0 : 1) && parsed <= 999999 ? parsed : null;
 }
 
+const importErrorMessages = {
+  size: "That file is over 2 MB. Export a shorter date range or split it into two files.",
+  type: "Choose a .csv or .xlsx file. Save older .xls files and Numbers sheets as .xlsx or CSV first.",
+  empty: "That file has no rows to import.",
+  rows: "That file has more than 2,000 rows. Split it into smaller files and import each one.",
+  columns: "FinPath couldn't find Date, Description and Amount columns. Put those three headings in the first row and try again.",
+  unreadable: "FinPath couldn't read that file. Open it in Excel, save it as .xlsx or CSV, and try again.",
+  missing: "Choose a file to import first.",
+  expired: "That import is no longer waiting for review. Upload the file again to start over.",
+  nothing: "There was nothing new to import, so nothing changed.",
+  gone: "That import was already undone.",
+};
+
 function returnMonth(value) {
   return monthKeyInput(value) || monthKey();
 }
@@ -226,20 +242,20 @@ function shortMonth(monthKey) {
     .replace(" ", " '");
 }
 
-function sumByMonth(entries, dateField, keys) {
+function sumByMonth(entries, dateField, keys, periodOf = (value) => value.slice(0, 7)) {
   const totalsByMonth = new Map(keys.map((key) => [key, 0]));
   for (const entry of entries) {
-    const key = String(entry[dateField] || "").slice(0, 7);
+    const key = entry[dateField] ? periodOf(String(entry[dateField])) : "";
     if (totalsByMonth.has(key)) totalsByMonth.set(key, totalsByMonth.get(key) + entry.amount_cents);
   }
   return keys.map((key) => totalsByMonth.get(key));
 }
 
 // Income against spending for the months leading up to (and including) the focus month.
-function cashflowChart(income, spending, focusMonth, count = 6) {
+function cashflowChart(income, spending, focusMonth, count = 6, periodOf = undefined) {
   const keys = Array.from({ length: count }, (_, index) => addMonths(focusMonth, index - (count - 1)));
-  const incomeCents = sumByMonth(income, "entry_date", keys);
-  const spendingCents = sumByMonth(spending, "entry_date", keys);
+  const incomeCents = sumByMonth(income, "entry_date", keys, periodOf);
+  const spendingCents = sumByMonth(spending, "entry_date", keys, periodOf);
   return {
     months: keys,
     labels: keys.map(shortMonth),
@@ -320,11 +336,11 @@ function jsonForScript(value) {
   return JSON.stringify(value).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
 }
 
-function monthChangeData(entries, { dateKey = "date", amountKey = "amount_cents", mode = "sum", reduction = false } = {}) {
+function monthChangeData(entries, { dateKey = "date", amountKey = "amount_cents", mode = "sum", reduction = false, periodOf = (value) => value.slice(0, 7) } = {}) {
   const byMonth = entries
     .filter((entry) => entry[dateKey] && Number.isFinite(entry[amountKey]))
     .reduce((map, entry) => {
-      const month = entry[dateKey].slice(0, 7);
+      const month = periodOf(entry[dateKey]);
       const current = map.get(month) || { monthKey: month, amountCents: 0, count: 0, latestDate: "" };
       if (mode === "latest") {
         if (!current.latestDate || entry[dateKey] >= current.latestDate) {
@@ -1150,7 +1166,11 @@ export function createApp({ dbPath = join(here, "data", "finance.sqlite"), authe
   app.get("/vendor/apexcharts.css", (req, res) => {
     res.type("text/css").set("Cache-Control", "public, max-age=86400").send(apexStyles);
   });
-  app.use(express.urlencoded({ extended: false, limit: "30kb", parameterLimit: 90 }));
+  const formBody = express.urlencoded({ extended: false, limit: "30kb", parameterLimit: 90 });
+  // The import review posts one category per row, so that single form gets a larger allowance.
+  const importReviewBody = express.urlencoded({ extended: false, limit: "1mb", parameterLimit: IMPORT_MAX_ROWS * 8 + 20 });
+  const importConfirmPath = /^\/cashflow\/import\/\d+\/confirm$/;
+  app.use((req, res, next) => (importConfirmPath.test(req.path) ? importReviewBody : formBody)(req, res, next));
 
   const focusContext = (req) => {
     const currentMonthKey = monthKey(typeof currentDate === "function" ? currentDate() : currentDate);
@@ -1581,10 +1601,14 @@ export function createApp({ dbPath = join(here, "data", "finance.sqlite"), authe
   });
 
   app.get("/cashflow", asyncRoute(async (req, res) => {
-    const focusMonth = focusContext(req).focusMonth;
     const now = typeof currentDate === "function" ? currentDate() : currentDate;
-    const income = store.incomeForMonth(focusMonth);
-    const spending = store.spendingForMonth(focusMonth);
+    const settings = store.settings();
+    const periods = cashflowPeriods(settings);
+    // With pay-cycle tracking, opening Cashflow without a month shows the cycle you're in today.
+    const focusMonth = monthKeyInput(req.query.month) || periods.keyOf(dateKey(now));
+    const period = periods.rangeOf(focusMonth);
+    const income = store.incomeBetween(period.start, period.end);
+    const spending = store.spendingBetween(period.start, period.end);
     const allIncome = store.income();
     const allSpending = store.spending();
     const statement = store.monthlyStatement(focusMonth);
@@ -1592,17 +1616,20 @@ export function createApp({ dbPath = join(here, "data", "finance.sqlite"), authe
     const billHistory = store.billAmountHistory();
     const billsForFocusMonth = billsForMonth(store.bills(), billHistory, focusMonth);
     const billsMonthlyTotal = billsForFocusMonth.reduce((sum, item) => sum + billMonthlyAmount(item), 0);
-    const debtPayments = store.debtActivityForMonth(focusMonth)
+    const debtPayments = store.debtActivityBetween(period.start, period.end)
       .filter((entry) => entry.activity_type === "payment")
       .reduce((sum, entry) => sum + entry.amount_cents, 0);
     const monthlyIncome = income.reduce((sum, item) => sum + item.amount_cents, 0);
     const monthlySpending = spending.reduce((sum, item) => sum + item.amount_cents, 0);
     const nonBillSpending = spendingOutsideMonthlyBills(spending, billsForFocusMonth);
     const actualCashAvailable = previousBalance + monthlyIncome - nonBillSpending - debtPayments - billsMonthlyTotal;
-    const settings = store.settings();
     const incomeSetupMissing = !settings["income.frequency"] || !settings["income.day"];
     const incomeDay = Number(settings["income.day"] || 31);
-    const incomeDueDate = weekdayAdjustedMonthDate(focusMonth, Number.isInteger(incomeDay) ? incomeDay : 31);
+    const payDay = Number.isInteger(incomeDay) ? incomeDay : 31;
+    // In a pay cycle the paycheck that belongs to it can land in the month before its name.
+    const incomeDueDate = [addMonths(focusMonth, -1), focusMonth]
+      .map((month) => weekdayAdjustedMonthDate(month, payDay))
+      .find((due) => due >= period.start && due <= period.end) || weekdayAdjustedMonthDate(focusMonth, payDay);
     const incomeCapturedForMonth = income.length > 0;
     const paydayHurrayDismissed = settings["income.payday_hurray_dismissed_month"] === focusMonth;
     const incomePrompt = incomeSetupMissing ? null : monthDuePrompt({
@@ -1615,8 +1642,8 @@ export function createApp({ dbPath = join(here, "data", "finance.sqlite"), authe
       currentDate: now,
       income,
       spending,
-      incomeTrend: monthChangeData(allIncome, { dateKey: "entry_date", amountKey: "amount_cents" }),
-      spendingTrend: monthChangeData(allSpending, { dateKey: "entry_date", amountKey: "amount_cents" }),
+      incomeTrend: monthChangeData(allIncome, { dateKey: "entry_date", amountKey: "amount_cents", periodOf: periods.keyOf }),
+      spendingTrend: monthChangeData(allSpending, { dateKey: "entry_date", amountKey: "amount_cents", periodOf: periods.keyOf }),
       previousBalance,
       monthlyIncome,
       monthlySpending,
@@ -1629,9 +1656,14 @@ export function createApp({ dbPath = join(here, "data", "finance.sqlite"), authe
     const dailyNews = await news.forTab("cashflow");
     res.render("cashflow", {
       ...common("cashflow", req),
-      charts: { cashflow: cashflowChart(allIncome, allSpending, focusMonth), breakdown: spendingBreakdown(spending) },
+      charts: { cashflow: cashflowChart(allIncome, allSpending, focusMonth, 6, periods.keyOf), breakdown: spendingBreakdown(spending) },
       focusMonth,
       focusMonthLabel: monthLabel(focusMonth),
+      period,
+      periodEnabled: periods.enabled,
+      periodStartDay: periods.startDay,
+      periodLabel: rangeLabel(period),
+      cycleDaySuggestion: Number(settings["cashflow.cycle_day"]) || Math.max(2, Math.min(28, payDay - 1)),
       ...totals(store),
       income,
       spending,
@@ -1653,10 +1685,217 @@ export function createApp({ dbPath = join(here, "data", "finance.sqlite"), authe
       newsTitle: "Cashflow news and budget signals",
       csrf: issueCsrf(req, res),
       today: dateKey(now),
-      message: req.query.saved === "1" ? "Cashflow entry saved." : "",
-      error: req.query.error === "1" ? "Enter a valid amount, label, and date." : "",
+      message: cashflowMessage(req.query),
+      error: req.query.error === "1" ? "Enter a valid amount, label, and date."
+        : req.query.error === "period" ? "Check the cycle dates. The end must come after the start, a cycle can run 7 to 62 days, and the cycles before and after need at least a week."
+        : importErrorMessages[req.query.importError] || "",
+      importedBatch: importedBatchNotice(req.query.imported),
+      recentImports: store.recentSpendingImports(),
     });
   }));
+
+  function cashflowPeriods(settings = store.settings()) {
+    return createPeriods(periodConfig(settings));
+  }
+
+  // The Cashflow month (calendar month or pay cycle) a date belongs to.
+  function cashflowMonthOf(isoDate) {
+    return cashflowPeriods().keyOf(isoDate);
+  }
+
+  function cashflowMessage(query) {
+    if (query.saved === "1") return "Cashflow entry saved.";
+    if (query.periodSaved === "1") return "Tracking period saved.";
+    if (query.importCancelled === "1") return "Import cancelled. Nothing was saved.";
+    const undone = Number(query.undone);
+    if (Number.isSafeInteger(undone) && undone >= 0 && query.undone !== "") {
+      return `Import undone. Removed ${undone} ${undone === 1 ? "expense" : "expenses"}.`;
+    }
+    return "";
+  }
+
+  function importedBatchNotice(value) {
+    const id = identifier(value);
+    const record = id ? store.spendingImport(id) : null;
+    return record && record.status === "imported" ? record : null;
+  }
+
+  // Categories a row can be filed under: ones already used for spending, plus bill names.
+  function knownSpendingCategories() {
+    const names = new Map();
+    for (const name of store.spending().map((entry) => entry.category).concat(store.bills().map((bill) => bill.name))) {
+      const key = String(name || "").trim().toLowerCase();
+      if (key && !names.has(key)) names.set(key, String(name).trim());
+    }
+    return Array.from(names.values()).sort((left, right) => left.localeCompare(right));
+  }
+
+  const spreadsheetUpload = multer({
+    storage: multer.memoryStorage(),
+    defParamCharset: "utf8",
+    limits: { fileSize: IMPORT_MAX_BYTES, files: 1, fields: 6, parts: 8, fieldSize: 2048 },
+  }).single("file");
+  // Runs before requireCsrf so the token field is parsed; a too-large file is reported, not thrown.
+  function receiveSpreadsheet(req, res, next) {
+    spreadsheetUpload(req, res, (error) => {
+      if (error) req.uploadError = error.code === "LIMIT_FILE_SIZE" ? "size" : "unreadable";
+      if (!req.body) req.body = {};
+      next();
+    });
+  }
+
+  function pendingImport(req) {
+    const id = identifier(req.params.id);
+    const record = id ? store.spendingImport(id) : null;
+    return record && record.status === "pending" ? record : null;
+  }
+
+  app.get("/cashflow/import/sample.csv", (req, res) => {
+    res.set({
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": 'attachment; filename="finpath-spending-sample.csv"',
+      "Cache-Control": "no-store",
+    }).send(sampleCsv(focusContext(req).focusMonth));
+  });
+
+  app.post("/cashflow/import", receiveSpreadsheet, requireCsrf, (req, res) => {
+    const focusMonth = returnMonth(req.body.focusMonth);
+    const back = (code) => res.redirect(`/cashflow?month=${focusMonth}&importError=${code}`);
+    if (req.uploadError) return back(req.uploadError);
+    if (!req.file) return back("missing");
+    const fileName = text(req.file.originalname, 80) || "spreadsheet";
+    let parsed;
+    try {
+      parsed = readSpendingFile(req.file.buffer, fileName, {
+        knownCategories: knownSpendingCategories(),
+        // Dates such as "1st Nov" or "27th" take their missing year and month from here.
+        fallbackMonth: monthKeyInput(req.body.assumeMonth) || monthFromText(fileName) || focusMonth,
+      });
+    } catch (error) {
+      if (error instanceof ImportError) return back(error.code);
+      throw error;
+    }
+    const dates = parsed.rows.map((row) => row.date).sort();
+    const existing = dates.length
+      ? store.spending().filter((entry) => entry.entry_date >= dates[0] && entry.entry_date <= dates.at(-1))
+      : [];
+    const { fresh, possible, exact } = matchExisting(parsed.rows, existing);
+    const id = store.createSpendingImport(fileName, {
+      fresh,
+      possible,
+      exact,
+      skipped: parsed.skipped,
+      spendingSign: parsed.spendingSign,
+      assumedMonth: parsed.assumedMonth,
+      inferredCount: parsed.inferredCount,
+      clampedCount: parsed.clampedCount,
+    });
+    return res.redirect(`/cashflow/import/${id}?month=${focusMonth}`);
+  });
+
+  app.get("/cashflow/import/:id", (req, res) => {
+    const record = pendingImport(req);
+    const { focusMonth } = focusContext(req);
+    if (!record) return res.redirect(`/cashflow?month=${focusMonth}&importError=expired`);
+    const { fresh = [], possible = [], exact = [], skipped = [], spendingSign = 1, assumedMonth = "", inferredCount = 0, clampedCount = 0 } = record.payload;
+    const sum = (rows) => rows.reduce((total, row) => total + row.amountCents, 0);
+    const dates = fresh.concat(possible).map((row) => row.date).filter(Boolean).sort();
+    const invalidRows = String(req.query.invalid || "").split(",").map(Number).filter((value) => Number.isSafeInteger(value) && value > 0).slice(0, 50);
+    // Suggestions for the category boxes: the user's own categories plus the ones in this file.
+    const categoryOptions = Array.from(new Set(knownSpendingCategories().concat(fresh.concat(possible).map((row) => row.category))))
+      .filter((name) => name && name !== UNCATEGORIZED)
+      .sort((left, right) => left.localeCompare(right));
+    res.render("cashflow-import", {
+      ...common("cashflow", req),
+      csrf: issueCsrf(req, res),
+      importRecord: record,
+      fresh,
+      possible,
+      exact,
+      skipped,
+      spendingSign,
+      assumedMonth,
+      inferredCount,
+      clampedCount,
+      freshTotal: sum(fresh),
+      possibleTotal: sum(possible),
+      firstDate: dates[0] || "",
+      lastDate: dates.at(-1) || "",
+      invalidRows,
+      categoryOptions,
+    });
+  });
+
+  app.post("/cashflow/import/:id/confirm", requireCsrf, confirmation, (req, res) => {
+    const record = pendingImport(req);
+    const focusMonth = returnMonth(req.body.focusMonth);
+    if (!record) return res.redirect(`/cashflow?month=${focusMonth}&importError=expired`);
+    const { fresh = [], possible = [] } = record.payload;
+    // Each row's category comes from its box on the review screen. A name that matches an existing
+    // category in any letter case uses that category's spelling; the first spelling of a new one wins.
+    const spelling = new Map(knownSpendingCategories().map((name) => [name.toLowerCase(), name]));
+    const chosen = (value, suggested) => {
+      const name = text(value, 60) || text(suggested, 60) || UNCATEGORIZED;
+      const key = name.toLowerCase();
+      if (!spelling.has(key)) spelling.set(key, name);
+      return spelling.get(key);
+    };
+    // Every cell on the review screen can be edited. A field that wasn't posted keeps the parsed value;
+    // one that was posted but isn't valid marks the row so the review screen can point at it.
+    const includePossible = req.body.includePossible === "yes";
+    const invalidRows = [];
+    const withEdits = (list, prefix, counts) => list.map((row, index) => {
+      const field = (name) => req.body[`${name}.${prefix}.${index}`];
+      const posted = (name) => typeof field(name) === "string";
+      const editedDate = posted("date") ? date(field("date").trim()) : row.date;
+      const editedAmount = posted("amt") ? amount(field("amt")) : row.amountCents;
+      const editedDescription = posted("desc") ? text(field("desc"), 120) : row.description;
+      if (counts && (!editedDate || !editedAmount || !editedDescription)) invalidRows.push(row.rowNumber);
+      // Keep what was typed, even if invalid, so the review screen shows the field to fix.
+      return {
+        ...row,
+        date: editedDate || "",
+        amountCents: editedAmount || 0,
+        description: editedDescription,
+        category: chosen(field("cat"), row.category),
+      };
+    });
+    const editedFresh = withEdits(fresh, "f", true);
+    const editedPossible = withEdits(possible, "p", includePossible);
+    if (invalidRows.length) {
+      store.updateSpendingImportPayload(record.id, { ...record.payload, fresh: editedFresh, possible: editedPossible });
+      return res.redirect(`/cashflow/import/${record.id}?month=${focusMonth}&invalid=${invalidRows.join(",")}`);
+    }
+    const rows = editedFresh.concat(includePossible ? editedPossible : [])
+      .filter((row) => date(row.date) && Number.isSafeInteger(row.amountCents) && row.amountCents > 0)
+      .map((row) => ({
+        date: row.date,
+        amountCents: row.amountCents,
+        description: text(row.description, 120),
+        category: row.category,
+      }));
+    if (!rows.length) {
+      store.discardSpendingImport(record.id);
+      return res.redirect(`/cashflow?month=${focusMonth}&importError=nothing`);
+    }
+    store.commitSpendingImport(record.id, rows);
+    const lastMonth = cashflowMonthOf(rows.map((row) => row.date).sort().at(-1));
+    return res.redirect(`/cashflow?month=${lastMonth}&imported=${record.id}`);
+  });
+
+  app.post("/cashflow/import/:id/cancel", requireCsrf, (req, res) => {
+    const id = identifier(req.params.id);
+    if (id) store.discardSpendingImport(id);
+    return res.redirect(`/cashflow?month=${returnMonth(req.body.focusMonth)}&importCancelled=1`);
+  });
+
+  app.post("/cashflow/import/:id/undo", requireCsrf, confirmation, (req, res) => {
+    const id = identifier(req.params.id);
+    const focusMonth = returnMonth(req.body.focusMonth);
+    const removed = id ? store.undoSpendingImport(id) : null;
+    if (removed === null) return res.redirect(`/cashflow?month=${focusMonth}&importError=gone`);
+    return res.redirect(`/cashflow?month=${focusMonth}&undone=${removed}`);
+  });
 
   function addCashflow(kind, req, res) {
     const entry = {
@@ -1668,7 +1907,7 @@ export function createApp({ dbPath = join(here, "data", "finance.sqlite"), authe
     if (!entry.label || !entry.amountCents || !entry.date) return res.redirect(`/cashflow?month=${returnMonth(req.body.focusMonth)}&error=1`);
     if (kind === "income") store.addIncome(entry);
     else store.addSpending(entry);
-    return res.redirect(`/cashflow?month=${entry.date.slice(0, 7)}&saved=1`);
+    return res.redirect(`/cashflow?month=${cashflowMonthOf(entry.date)}&saved=1`);
   }
 
   app.post("/cashflow/income", requireCsrf, confirmation, (req, res) => addCashflow("income", req, res));
@@ -1682,6 +1921,31 @@ export function createApp({ dbPath = join(here, "data", "finance.sqlite"), authe
     store.saveSetting("income.day", String(payDay));
     return res.redirect(`/cashflow?month=${focusMonth}&saved=1`);
   });
+  app.post("/cashflow/settings/period", requireCsrf, (req, res) => {
+    const focusMonth = returnMonth(req.body.focusMonth);
+    if (req.body.mode !== "cycle") {
+      store.saveSetting("cashflow.period", "calendar");
+      return res.redirect(`/cashflow?month=${focusMonth}&periodSaved=1`);
+    }
+    const startDay = dayOfMonth(req.body.cycleDay);
+    if (!startDay || startDay < 2) return res.redirect(`/cashflow?month=${focusMonth}&error=period`);
+    store.saveSetting("cashflow.period", "cycle");
+    store.saveSetting("cashflow.cycle_day", String(startDay));
+    // Optional: move just this cycle's dates. The usual dates leave nothing to save.
+    const start = date(req.body.cycleStart);
+    const end = date(req.body.cycleEnd);
+    if (start && end) {
+      const config = periodConfig(store.settings());
+      const current = createPeriods(config).rangeOf(focusMonth);
+      if (start !== current.start || end !== current.end) {
+        const changes = cycleOverrides(config, focusMonth, start, end);
+        if (!changes) return res.redirect(`/cashflow?month=${focusMonth}&error=period`);
+        for (const [monthKey, value] of Object.entries(changes)) store.saveSetting(`cashflow.cycle_start.${monthKey}`, value);
+      }
+    }
+    return res.redirect(`/cashflow?month=${focusMonth}&periodSaved=1`);
+  });
+
   app.post("/cashflow/income/payday/dismiss", requireCsrf, (req, res) => {
     const focusMonth = returnMonth(req.body.focusMonth);
     store.saveSetting("income.payday_hurray_dismissed_month", focusMonth);
@@ -1697,7 +1961,7 @@ export function createApp({ dbPath = join(here, "data", "finance.sqlite"), authe
     };
     if (!entry.amountCents || !entry.date) return res.redirect(`/cashflow?month=${focusMonth}&error=1`);
     store.addIncome(entry);
-    return res.redirect(`/cashflow?month=${entry.date.slice(0, 7)}&saved=1`);
+    return res.redirect(`/cashflow?month=${cashflowMonthOf(entry.date)}&saved=1`);
   });
   app.post("/cashflow/income/:id/update", requireCsrf, confirmation, (req, res) => {
     const id = identifier(req.params.id);
@@ -1710,7 +1974,7 @@ export function createApp({ dbPath = join(here, "data", "finance.sqlite"), authe
     if (!id || !entry.label || !entry.amountCents || !entry.date || !store.updateIncome(id, entry)) {
       return res.redirect(`/cashflow?month=${returnMonth(req.body.focusMonth)}&error=1`);
     }
-    return res.redirect(`/cashflow?month=${entry.date.slice(0, 7)}&saved=1`);
+    return res.redirect(`/cashflow?month=${cashflowMonthOf(entry.date)}&saved=1`);
   });
   app.post("/cashflow/spending/:id/update", requireCsrf, confirmation, (req, res) => {
     const id = identifier(req.params.id);
@@ -1723,7 +1987,7 @@ export function createApp({ dbPath = join(here, "data", "finance.sqlite"), authe
     if (!id || !entry.label || !entry.amountCents || !entry.date || !store.updateSpending(id, entry)) {
       return res.redirect(`/cashflow?month=${returnMonth(req.body.focusMonth)}&error=1`);
     }
-    return res.redirect(`/cashflow?month=${entry.date.slice(0, 7)}&saved=1`);
+    return res.redirect(`/cashflow?month=${cashflowMonthOf(entry.date)}&saved=1`);
   });
   app.post("/cashflow/income/:id/delete", requireCsrf, confirmation, (req, res) => {
     const id = identifier(req.params.id);

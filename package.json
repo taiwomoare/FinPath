@@ -18,7 +18,8 @@
     "apexcharts": "^8.10.1",
     "eta": "^2.2.0",
     "express": "^5.2.1",
-    "google-auth-library": "^11.1.0"
+    "google-auth-library": "^11.1.0",
+    "multer": "^2.5.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
