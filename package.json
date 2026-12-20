@@ -1,6 +1,6 @@
 {
   "name": "finpath",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Self-hosted personal finance dashboard for one household: debt payoff, cashflow, bills, and vehicle loan tracking.",
   "license": "MIT",
   "private": true,

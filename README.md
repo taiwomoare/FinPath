@@ -35,6 +35,18 @@ In this dev mode:
 
 To start over with fresh sample data, stop the app and delete the `data/finance.sqlite*` files.
 
+## Updating
+
+To get the latest version, stop the app and run:
+
+```bash
+git pull
+npm install
+npm run dev
+```
+
+Your data stays where it is. FinPath updates its own tables when it starts. See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
+
 ## Put in your own numbers
 
 The **FAQ & setup** page in the sidebar walks through this step by step. In short:
